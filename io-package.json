@@ -1,9 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.1.4",
-    "news": { "0.1.4": { "en": "toggle between current and history", "de": "Umschalter Aktuell/Historie" }, "0.1.3": { "en": "fix history file storage (meta object)", "de": "Historien-Datei: meta-Objekt ergänzt" }, "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
+    "version": "0.1.5",
+    "news": { "0.1.5": { "en": "add adapter icon", "de": "Adapter-Icon ergänzt" }, "0.1.4": { "en": "toggle between current and history", "de": "Umschalter Aktuell/Historie" }, "0.1.3": { "en": "fix history file storage (meta object)", "de": "Historien-Datei: meta-Objekt ergänzt" }, "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
     "title": "Störmeldung",
+    "icon": "stoermeldung.png",
+    "extIcon": "https://raw.githubusercontent.com/julianr12314/ioBroker.stoermeldung/main/admin/stoermeldung.png",
+    "readme": "https://github.com/julianr12314/ioBroker.stoermeldung/blob/main/README.md",
     "titleLang": { "en": "Alarm list", "de": "Störmeldung" },
     "desc": { "en": "Alarm list like a Siemens KTP message display", "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige" },
     "authors": ["Julian"],
