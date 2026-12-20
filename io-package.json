@@ -1,8 +1,8 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.1.3",
-    "news": { "0.1.3": { "en": "fix history file storage (meta object)", "de": "Historien-Datei: meta-Objekt ergänzt" }, "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
+    "version": "0.1.4",
+    "news": { "0.1.4": { "en": "toggle between current and history", "de": "Umschalter Aktuell/Historie" }, "0.1.3": { "en": "fix history file storage (meta object)", "de": "Historien-Datei: meta-Objekt ergänzt" }, "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
     "title": "Störmeldung",
     "titleLang": { "en": "Alarm list", "de": "Störmeldung" },
     "desc": { "en": "Alarm list like a Siemens KTP message display", "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige" },
@@ -41,6 +41,10 @@
     { "_id": "alarms.unackCount", "type": "state", "common": { "name": "Anzahl nicht quittiert", "type": "number", "role": "value", "read": true, "write": false, "def": 0 }, "native": {} },
     { "_id": "alarms.anyActive", "type": "state", "common": { "name": "Mindestens eine Meldung kommend", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
     { "_id": "alarms.anyUnacked", "type": "state", "common": { "name": "Mindestens eine Meldung unquittiert", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
+    { "_id": "alarms.view", "type": "state", "common": { "name": "Meldeliste (je nach Umschalter aktuell oder Historie, HTML)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
+    { "_id": "alarms.viewButton", "type": "state", "common": { "name": "Umschalt-Button (HTML)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
+    { "_id": "alarms.showHistory", "type": "state", "common": { "name": "Historie anzeigen (true) statt aktueller Meldungen", "type": "boolean", "role": "switch", "read": true, "write": true, "def": false }, "native": {} },
+    { "_id": "alarms.toggleView", "type": "state", "common": { "name": "Ansicht umschalten", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} },
     { "_id": "alarms.ack", "type": "state", "common": { "name": "Meldung quittieren (Meldungs-ID schreiben)", "type": "string", "role": "text", "read": true, "write": true, "def": "" }, "native": {} },
     { "_id": "alarms.ackAll", "type": "state", "common": { "name": "Alle quittieren", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} },
     { "_id": "alarms.clearHistory", "type": "state", "common": { "name": "Historie löschen", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} }

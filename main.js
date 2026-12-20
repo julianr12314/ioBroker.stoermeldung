@@ -16,6 +16,7 @@ class Stoermeldung extends utils.Adapter {
         this.on('message', obj => this.onMessage(obj));
         this.on('unload', cb => this.onUnload(cb));
         this.lastSaved = null;
+        this.showHistory = false;
     }
 
     async onReady() {
@@ -35,6 +36,10 @@ class Stoermeldung extends utils.Adapter {
         this.subscribeStates('alarms.ack');
         this.subscribeStates('alarms.ackAll');
         this.subscribeStates('alarms.clearHistory');
+        this.subscribeStates('alarms.toggleView');
+        this.subscribeStates('alarms.showHistory');
+        const sh = await this.getStateAsync('alarms.showHistory');
+        this.showHistory = !!(sh && sh.val);
 
         // Anfangszustand auswerten
         for (const oid of Object.keys(this.watched)) {
@@ -134,6 +139,18 @@ class Stoermeldung extends utils.Adapter {
         if (id === `${this.namespace}.alarms.ackAll`) {
             if (!state.ack) {
                 this.acknowledge(null);
+            }
+            return;
+        }
+        if (id === `${this.namespace}.alarms.toggleView`) {
+            if (!state.ack) {
+                this.setShowHistory(!this.showHistory);
+            }
+            return;
+        }
+        if (id === `${this.namespace}.alarms.showHistory`) {
+            if (!state.ack) {
+                this.setShowHistory(!!state.val);
             }
             return;
         }
@@ -269,6 +286,12 @@ class Stoermeldung extends utils.Adapter {
         this.publish();
     }
 
+    setShowHistory(on) {
+        this.showHistory = !!on;
+        this.setState('alarms.showHistory', { val: this.showHistory, ack: true });
+        this.publish();
+    }
+
     // ---- Ausgabe ------------------------------------------------------------
 
     publish() {
@@ -286,6 +309,15 @@ class Stoermeldung extends utils.Adapter {
         });
         this.setState('alarms.htmlHistory', {
             val: renderHtml(this.records, { ns: this.namespace, ackButtons: false }),
+            ack: true,
+        });
+        const activeHtml = renderHtml(active, { ns: this.namespace, ackButtons: true });
+        const histHtml = renderHtml(this.records, { ns: this.namespace, ackButtons: false });
+        this.setState('alarms.view', { val: this.showHistory ? histHtml : activeHtml, ack: true });
+        this.setState('alarms.viewButton', {
+            val: `<button style="width:100%;height:100%;font:bold 15px sans-serif;cursor:pointer" onclick="vis.setValue('${this.namespace}.alarms.toggleView', true)">${
+                this.showHistory ? 'Aktuelle Meldungen anzeigen' : 'Historie anzeigen'
+            }</button>`,
             ack: true,
         });
         clearTimeout(this.saveTimer);
