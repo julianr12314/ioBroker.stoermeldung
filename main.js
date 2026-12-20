@@ -9,6 +9,7 @@ class Stoermeldung extends utils.Adapter {
         this.records = []; // Historie, neueste zuerst
         this.watched = {}; // oid -> Konfiguration
         this.timers = {}; // oid -> Verzögerungs-Timer
+        this.meta = {}; // oid -> { name, room, func }
         this.saveTimer = null;
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -31,6 +32,9 @@ class Stoermeldung extends utils.Adapter {
         const view = await this.getObjectViewAsync('system', 'custom', {});
         for (const row of (view && view.rows) || []) {
             this.applyCustom(row.id, row.value && row.value[this.namespace]);
+        }
+        for (const oid of Object.keys(this.watched)) {
+            await this.loadMeta(oid);
         }
         this.subscribeForeignObjects('*');
         this.subscribeStates('alarms.ack');
@@ -95,6 +99,37 @@ class Stoermeldung extends utils.Adapter {
         this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
     }
 
+    pickName(n, fallback) {
+        if (n && typeof n === 'object') {
+            n = n.de || n.en || Object.values(n)[0];
+        }
+        return n ? String(n) : fallback;
+    }
+
+    // Name des Datenpunkts sowie Raum und Funktion aus den ioBroker-Aufzählungen
+    async loadMeta(oid) {
+        const obj = await this.getForeignObjectAsync(oid);
+        const find = async prefix => {
+            const names = [];
+            const res = await this.getObjectViewAsync('system', 'enum', {
+                startkey: `${prefix}.`,
+                endkey: `${prefix}.\u9999`,
+            });
+            for (const row of (res && res.rows) || []) {
+                const members = (row.value && row.value.common && row.value.common.members) || [];
+                if (members.some(m => oid === m || oid.startsWith(`${m}.`))) {
+                    names.push(this.pickName(row.value.common.name, row.id.split('.').pop()));
+                }
+            }
+            return names.join(', ');
+        };
+        this.meta[oid] = {
+            name: this.pickName(obj && obj.common && obj.common.name, oid),
+            room: await find('enum.rooms'),
+            func: await find('enum.functions'),
+        };
+    }
+
     applyCustom(oid, cfg) {
         if (cfg && cfg.enabled) {
             if (!this.watched[oid]) {
@@ -113,9 +148,18 @@ class Stoermeldung extends utils.Adapter {
         if (id.startsWith(`${this.namespace}.`)) {
             return;
         }
+        if (id.startsWith('enum.rooms.') || id.startsWith('enum.functions.')) {
+            for (const oid of Object.keys(this.watched)) {
+                await this.loadMeta(oid);
+            }
+            return;
+        }
         const cfg = obj && obj.common && obj.common.custom && obj.common.custom[this.namespace];
         const wasWatched = !!this.watched[id];
         this.applyCustom(id, cfg);
+        if (this.watched[id]) {
+            await this.loadMeta(id);
+        }
         if (this.watched[id] && !wasWatched) {
             const s = await this.getForeignStateAsync(id);
             if (s) {
@@ -246,10 +290,13 @@ class Stoermeldung extends utils.Adapter {
         const cfg = this.watched[oid];
         const cls = this.getClass(cfg.class);
         const now = Date.now();
+        const meta = this.meta[oid] || {};
         this.records.unshift({
             id: `${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
             oid,
-            text: cfg.text || oid,
+            text: (cfg.text && String(cfg.text).trim()) || meta.name || oid,
+            room: meta.room || '',
+            func: meta.func || '',
             cls: cls.id,
             className: cls.name,
             color: cls.color,

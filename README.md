@@ -10,7 +10,7 @@ ioBroker Admin → Adapter → „Aus eigener URL installieren" (Katze/GitHub-Sy
 1. **Instanz-Einstellungen:** Meldeklassen (Name, Farbe, Quittierpflicht) hinzufügen/ändern/umbenennen; max. Historienlänge (Standard 1000).
    Die ID einer Klasse bleibt beim Umbenennen gleich – Datenpunkte behalten ihre Zuordnung.
 2. **Pro Datenpunkt:** Objekte → Zahnrad (Custom-Einstellungen) bei „stoermeldung.0":
-   Meldetext, Klasse, Bedingung (true / false / > / < / = / ≠ Grenzwert), Verzögerung in Sekunden.
+   Meldetext (leer = Name des Datenpunkts; Raum und Funktion kommen automatisch aus den Aufzählungen), Klasse, Bedingung (true / false / > / < / = / ≠ Grenzwert), Verzögerung in Sekunden.
 
 ## Status
 Kommend → Kommend, quittiert → Gegangen → (Gegangen, quittiert = nur noch in der Historie).
