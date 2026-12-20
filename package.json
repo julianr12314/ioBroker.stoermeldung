@@ -1,6 +1,6 @@
 {
   "name": "iobroker.stoermeldung",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige (Kommend/Gegangen/Quittiert, Klassen, Historie)",
   "author": "Julian",
   "license": "MIT",

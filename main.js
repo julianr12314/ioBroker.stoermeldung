@@ -19,6 +19,11 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async onReady() {
+        await this.setObjectNotExistsAsync('data', {
+            type: 'meta',
+            common: { name: 'Daten (Historie)', type: 'meta.user' },
+            native: {},
+        });
         this.records = await this.loadRecords();
 
         // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
@@ -56,8 +61,8 @@ class Stoermeldung extends utils.Adapter {
 
     async loadRecords() {
         const sources = [
-            async () => (await this.readFileAsync(this.namespace, 'history.json')).file,
-            async () => (await this.readFileAsync(this.namespace, 'history.bak.json')).file,
+            async () => (await this.readFileAsync(`${this.namespace}.data`, 'history.json')).file,
+            async () => (await this.readFileAsync(`${this.namespace}.data`, 'history.bak.json')).file,
             async () => (await this.getStateAsync('alarms.history')).val,
         ];
         for (const src of sources) {
@@ -75,9 +80,9 @@ class Stoermeldung extends utils.Adapter {
         const json = JSON.stringify({ version: 1, records: this.records });
         try {
             if (this.lastSaved) {
-                await this.writeFileAsync(this.namespace, 'history.bak.json', this.lastSaved);
+                await this.writeFileAsync(`${this.namespace}.data`, 'history.bak.json', this.lastSaved);
             }
-            await this.writeFileAsync(this.namespace, 'history.json', json);
+            await this.writeFileAsync(`${this.namespace}.data`, 'history.json', json);
             this.lastSaved = json;
         } catch (e) {
             this.log.warn(`Historie konnte nicht in Datei gespeichert werden: ${e.message}`);
