@@ -4,7 +4,7 @@ Störmeldungsliste im Stil der Meldeanzeige eines Siemens KTP-Panels.
 
 ## Installation
 ioBroker Admin → Adapter → „Aus eigener URL installieren" (Katze/GitHub-Symbol) →
-`https://github.com/julianr12314/IB_Stoermeldung` (Repo muss öffentlich sein). Danach eine Instanz anlegen.
+`https://github.com/julianr12314/ioBroker.stoermeldung` (Repo muss öffentlich sein). Danach eine Instanz anlegen.
 
 ## Einrichtung
 1. **Instanz-Einstellungen:** Meldeklassen (Name, Farbe, Quittierpflicht) hinzufügen/ändern/umbenennen; max. Historienlänge (Standard 1000).

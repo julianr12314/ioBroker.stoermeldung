@@ -1,8 +1,8 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.1.1",
-    "news": { "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
+    "version": "0.1.2",
+    "news": { "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
     "title": "Störmeldung",
     "titleLang": { "en": "Alarm list", "de": "Störmeldung" },
     "desc": { "en": "Alarm list like a Siemens KTP message display", "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige" },

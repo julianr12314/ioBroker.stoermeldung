@@ -1,5 +1,6 @@
 {
   "type": "panel",
+  "i18n": false,
   "items": {
     "maxHistory": { "type": "number", "label": "Maximale Anzahl Meldungen in der Historie", "min": 10, "max": 20000, "default": 1000, "xs": 12, "md": 6 },
     "classes": {

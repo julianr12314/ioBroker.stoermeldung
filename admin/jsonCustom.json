@@ -1,5 +1,6 @@
 {
   "type": "panel",
+  "i18n": false,
   "items": {
     "enabled": { "type": "checkbox", "label": "Als Störmeldung überwachen", "default": false, "xs": 12, "sm": 6 },
     "text": { "type": "text", "label": "Meldetext", "default": "", "hidden": "!data.enabled", "xs": 12, "sm": 6 },
