@@ -1,0 +1,18 @@
+{
+  "type": "panel",
+  "items": {
+    "maxHistory": { "type": "number", "label": "Maximale Anzahl Meldungen in der Historie", "min": 10, "max": 20000, "default": 1000, "xs": 12, "md": 6 },
+    "classes": {
+      "type": "table",
+      "label": "Meldeklassen",
+      "xs": 12,
+      "newLine": true,
+      "items": [
+        { "type": "text", "attr": "id", "title": "ID (fest, nicht ändern)", "width": "20%", "default": "" },
+        { "type": "text", "attr": "name", "title": "Name", "width": "35%", "default": "Neue Klasse" },
+        { "type": "color", "attr": "color", "title": "Farbe", "width": "20%", "default": "#e53935" },
+        { "type": "checkbox", "attr": "needsAck", "title": "Quittierpflicht", "width": "15%", "default": true }
+      ]
+    }
+  }
+}

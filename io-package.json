@@ -1,0 +1,47 @@
+{
+  "common": {
+    "name": "stoermeldung",
+    "version": "0.1.0",
+    "news": { "0.1.0": { "en": "initial release", "de": "Erste Version" } },
+    "title": "Störmeldung",
+    "titleLang": { "en": "Alarm list", "de": "Störmeldung" },
+    "desc": { "en": "Alarm list like a Siemens KTP message display", "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige" },
+    "authors": ["Julian"],
+    "keywords": ["alarm", "stoermeldung"],
+    "license": "MIT",
+    "platform": "Javascript/Node.js",
+    "mode": "daemon",
+    "type": "alarm",
+    "compact": true,
+    "connectionType": "local",
+    "dataSource": "push",
+    "adminUI": { "config": "json", "custom": "json" },
+    "supportCustoms": true,
+    "materialize": false,
+    "tier": 3,
+    "dependencies": [{ "js-controller": ">=5.0.0" }],
+    "globalDependencies": [{ "admin": ">=6.0.0" }]
+  },
+  "native": {
+    "maxHistory": 1000,
+    "classes": [
+      { "id": "stoerung", "name": "Störung", "color": "#e53935", "needsAck": true },
+      { "id": "warnung", "name": "Warnung", "color": "#fbc02d", "needsAck": true }
+    ]
+  },
+  "objects": [],
+  "instanceObjects": [
+    { "_id": "alarms", "type": "channel", "common": { "name": "Meldungen" }, "native": {} },
+    { "_id": "alarms.active", "type": "state", "common": { "name": "Aktive Meldungen (JSON)", "type": "string", "role": "json", "read": true, "write": false, "def": "[]" }, "native": {} },
+    { "_id": "alarms.history", "type": "state", "common": { "name": "Historie (JSON)", "type": "string", "role": "json", "read": true, "write": false, "def": "[]" }, "native": {} },
+    { "_id": "alarms.html", "type": "state", "common": { "name": "Meldeliste als HTML (aktiv)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
+    { "_id": "alarms.htmlHistory", "type": "state", "common": { "name": "Historie als HTML", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
+    { "_id": "alarms.count", "type": "state", "common": { "name": "Anzahl aktive Meldungen", "type": "number", "role": "value", "read": true, "write": false, "def": 0 }, "native": {} },
+    { "_id": "alarms.unackCount", "type": "state", "common": { "name": "Anzahl nicht quittiert", "type": "number", "role": "value", "read": true, "write": false, "def": 0 }, "native": {} },
+    { "_id": "alarms.anyActive", "type": "state", "common": { "name": "Mindestens eine Meldung kommend", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
+    { "_id": "alarms.anyUnacked", "type": "state", "common": { "name": "Mindestens eine Meldung unquittiert", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
+    { "_id": "alarms.ack", "type": "state", "common": { "name": "Meldung quittieren (Meldungs-ID schreiben)", "type": "string", "role": "text", "read": true, "write": true, "def": "" }, "native": {} },
+    { "_id": "alarms.ackAll", "type": "state", "common": { "name": "Alle quittieren", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} },
+    { "_id": "alarms.clearHistory", "type": "state", "common": { "name": "Historie löschen", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} }
+  ]
+}

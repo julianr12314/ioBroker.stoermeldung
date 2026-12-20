@@ -1,0 +1,278 @@
+'use strict';
+
+const utils = require('@iobroker/adapter-core');
+const { renderHtml } = require('./lib/render');
+
+class Stoermeldung extends utils.Adapter {
+    constructor(options) {
+        super({ ...options, name: 'stoermeldung' });
+        this.records = []; // Historie, neueste zuerst
+        this.watched = {}; // oid -> Konfiguration
+        this.timers = {}; // oid -> Verzögerungs-Timer
+        this.saveTimer = null;
+        this.on('ready', () => this.onReady());
+        this.on('stateChange', (id, state) => this.onStateChange(id, state));
+        this.on('objectChange', (id, obj) => this.onObjectChange(id, obj));
+        this.on('message', obj => this.onMessage(obj));
+        this.on('unload', cb => this.onUnload(cb));
+    }
+
+    async onReady() {
+        try {
+            const st = await this.getStateAsync('alarms.history');
+            if (st && st.val) {
+                this.records = JSON.parse(st.val);
+            }
+        } catch (e) {
+            this.log.warn(`Historie konnte nicht gelesen werden: ${e.message}`);
+            this.records = [];
+        }
+
+        // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
+        const view = await this.getObjectViewAsync('system', 'custom', {});
+        for (const row of (view && view.rows) || []) {
+            this.applyCustom(row.id, row.value && row.value[this.namespace]);
+        }
+        this.subscribeForeignObjects('*');
+        this.subscribeStates('alarms.ack');
+        this.subscribeStates('alarms.ackAll');
+        this.subscribeStates('alarms.clearHistory');
+
+        // Anfangszustand auswerten
+        for (const oid of Object.keys(this.watched)) {
+            const s = await this.getForeignStateAsync(oid);
+            if (s) {
+                this.evaluate(oid, s.val, true);
+            }
+        }
+        this.publish();
+        this.log.info(`${Object.keys(this.watched).length} Datenpunkte werden überwacht`);
+    }
+
+    applyCustom(oid, cfg) {
+        if (cfg && cfg.enabled) {
+            if (!this.watched[oid]) {
+                this.subscribeForeignStates(oid);
+            }
+            this.watched[oid] = cfg;
+        } else if (this.watched[oid]) {
+            delete this.watched[oid];
+            this.unsubscribeForeignStates(oid);
+            clearTimeout(this.timers[oid]);
+            delete this.timers[oid];
+        }
+    }
+
+    async onObjectChange(id, obj) {
+        if (id.startsWith(`${this.namespace}.`)) {
+            return;
+        }
+        const cfg = obj && obj.common && obj.common.custom && obj.common.custom[this.namespace];
+        const wasWatched = !!this.watched[id];
+        this.applyCustom(id, cfg);
+        if (this.watched[id] && !wasWatched) {
+            const s = await this.getForeignStateAsync(id);
+            if (s) {
+                this.evaluate(id, s.val, true);
+                this.publish();
+            }
+        }
+    }
+
+    onStateChange(id, state) {
+        if (!state) {
+            return;
+        }
+        if (id === `${this.namespace}.alarms.ack`) {
+            if (!state.ack && state.val) {
+                this.acknowledge(String(state.val));
+                this.setState('alarms.ack', { val: '', ack: true });
+            }
+            return;
+        }
+        if (id === `${this.namespace}.alarms.ackAll`) {
+            if (!state.ack) {
+                this.acknowledge(null);
+            }
+            return;
+        }
+        if (id === `${this.namespace}.alarms.clearHistory`) {
+            if (!state.ack) {
+                this.records = this.records.filter(r => !this.isDone(r));
+                this.publish();
+            }
+            return;
+        }
+        if (this.watched[id]) {
+            this.evaluate(id, state.val, false);
+            this.publish();
+        }
+    }
+
+    // ---- Auswertung -------------------------------------------------------
+
+    isTrue(v) {
+        if (typeof v === 'string') {
+            const s = v.trim().toLowerCase();
+            return !(s === '' || s === 'false' || s === '0' || s === 'off');
+        }
+        return !!v;
+    }
+
+    conditionMet(cfg, v) {
+        const cond = cfg.condition || 'true';
+        if (cond === 'true') {
+            return this.isTrue(v);
+        }
+        if (cond === 'false') {
+            return !this.isTrue(v);
+        }
+        const lim = String(cfg.limit === undefined ? '' : cfg.limit).replace(',', '.');
+        const nv = Number(typeof v === 'string' ? v.replace(',', '.') : v);
+        const nl = Number(lim);
+        const numeric = lim !== '' && !isNaN(nv) && !isNaN(nl) && v !== null && v !== '';
+        switch (cond) {
+            case 'gt': return numeric && nv > nl;
+            case 'lt': return numeric && nv < nl;
+            case 'eq': return numeric ? nv === nl : String(v) === String(cfg.limit);
+            case 'ne': return numeric ? nv !== nl : String(v) !== String(cfg.limit);
+            default: return false;
+        }
+    }
+
+    activeRecord(oid) {
+        return this.records.find(r => r.oid === oid && !r.gone);
+    }
+
+    evaluate(oid, value, initial) {
+        const cfg = this.watched[oid];
+        if (!cfg) {
+            return;
+        }
+        const met = this.conditionMet(cfg, value);
+        const active = this.activeRecord(oid);
+        if (met) {
+            if (active || this.timers[oid]) {
+                return;
+            }
+            const delay = Number(cfg.delay) || 0;
+            if (delay > 0 && !initial) {
+                this.timers[oid] = setTimeout(async () => {
+                    delete this.timers[oid];
+                    const s = await this.getForeignStateAsync(oid);
+                    if (s && this.watched[oid] && this.conditionMet(this.watched[oid], s.val)) {
+                        this.createRecord(oid);
+                        this.publish();
+                    }
+                }, delay * 1000);
+            } else {
+                this.createRecord(oid);
+            }
+        } else {
+            if (this.timers[oid]) {
+                clearTimeout(this.timers[oid]);
+                delete this.timers[oid];
+            }
+            if (active) {
+                active.gone = Date.now();
+            }
+        }
+    }
+
+    getClass(id) {
+        const classes = this.config.classes || [];
+        return classes.find(c => c.id === id) || classes[0] || { id: 'x', name: 'Meldung', color: '#e53935', needsAck: true };
+    }
+
+    createRecord(oid) {
+        const cfg = this.watched[oid];
+        const cls = this.getClass(cfg.class);
+        const now = Date.now();
+        this.records.unshift({
+            id: `${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+            oid,
+            text: cfg.text || oid,
+            cls: cls.id,
+            className: cls.name,
+            color: cls.color,
+            needsAck: cls.needsAck !== false,
+            come: now,
+            gone: 0,
+            ack: cls.needsAck === false ? now : 0,
+        });
+        const max = Number(this.config.maxHistory) || 1000;
+        while (this.records.length > max) {
+            // älteste erledigte Meldung entfernen
+            let idx = -1;
+            for (let i = this.records.length - 1; i >= 0; i--) {
+                if (this.isDone(this.records[i])) {
+                    idx = i;
+                    break;
+                }
+            }
+            this.records.splice(idx >= 0 ? idx : this.records.length - 1, 1);
+        }
+    }
+
+    isDone(r) {
+        return !!r.gone && !!r.ack;
+    }
+
+    acknowledge(id) {
+        const now = Date.now();
+        for (const r of this.records) {
+            if (!r.ack && (id === null || r.id === id)) {
+                r.ack = now;
+            }
+        }
+        this.publish();
+    }
+
+    // ---- Ausgabe ------------------------------------------------------------
+
+    publish() {
+        const active = this.records.filter(r => !this.isDone(r));
+        const unack = active.filter(r => !r.ack);
+        const open = active.filter(r => !r.gone);
+        this.setState('alarms.active', { val: JSON.stringify(active), ack: true });
+        this.setState('alarms.count', { val: active.length, ack: true });
+        this.setState('alarms.unackCount', { val: unack.length, ack: true });
+        this.setState('alarms.anyActive', { val: open.length > 0, ack: true });
+        this.setState('alarms.anyUnacked', { val: unack.length > 0, ack: true });
+        this.setState('alarms.html', {
+            val: renderHtml(active, { ns: this.namespace, ackButtons: true }),
+            ack: true,
+        });
+        this.setState('alarms.htmlHistory', {
+            val: renderHtml(this.records, { ns: this.namespace, ackButtons: false }),
+            ack: true,
+        });
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => {
+            this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
+        }, 1000);
+    }
+
+    onMessage(obj) {
+        if (obj && obj.command === 'getClasses') {
+            const list = (this.config.classes || []).map(c => ({ value: c.id, label: c.name }));
+            this.sendTo(obj.from, obj.command, list, obj.callback);
+        }
+    }
+
+    onUnload(callback) {
+        try {
+            Object.values(this.timers).forEach(t => clearTimeout(t));
+            clearTimeout(this.saveTimer);
+            this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
+        } finally {
+            callback();
+        }
+    }
+}
+
+if (require.main !== module) {
+    module.exports = options => new Stoermeldung(options);
+} else {
+    new Stoermeldung();
+}

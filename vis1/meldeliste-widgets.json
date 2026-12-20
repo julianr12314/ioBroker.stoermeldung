@@ -1,0 +1,47 @@
+[
+  {
+    "tpl": "tplHtml",
+    "widgetSet": "basic",
+    "style": {
+      "left": "20px",
+      "top": "20px",
+      "width": "800px",
+      "height": "300px",
+      "background": "#ffffff",
+      "overflow-y": "auto"
+    },
+    "data": {
+      "html": "{stoermeldung.0.alarms.html}"
+    }
+  },
+  {
+    "tpl": "tplHtml",
+    "widgetSet": "basic",
+    "style": {
+      "left": "20px",
+      "top": "330px",
+      "width": "180px",
+      "height": "40px",
+      "background": "transparent",
+      "overflow-y": "auto"
+    },
+    "data": {
+      "html": "<button style=\"width:100%;height:100%;font:bold 15px sans-serif;cursor:pointer\" onclick=\"vis.setValue('stoermeldung.0.alarms.ackAll', true)\">Alle quittieren</button>"
+    }
+  },
+  {
+    "tpl": "tplHtml",
+    "widgetSet": "basic",
+    "style": {
+      "left": "20px",
+      "top": "390px",
+      "width": "800px",
+      "height": "300px",
+      "background": "#ffffff",
+      "overflow-y": "auto"
+    },
+    "data": {
+      "html": "{stoermeldung.0.alarms.htmlHistory}"
+    }
+  }
+]

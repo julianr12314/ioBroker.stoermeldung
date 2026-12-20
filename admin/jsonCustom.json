@@ -1,0 +1,22 @@
+{
+  "type": "panel",
+  "items": {
+    "enabled": { "type": "checkbox", "label": "Als Störmeldung überwachen", "default": false, "xs": 12, "sm": 6 },
+    "text": { "type": "text", "label": "Meldetext", "default": "", "hidden": "!data.enabled", "xs": 12, "sm": 6 },
+    "class": { "type": "selectSendTo", "label": "Meldeklasse", "command": "getClasses", "hidden": "!data.enabled", "xs": 12, "sm": 6, "newLine": true },
+    "condition": {
+      "type": "select", "label": "Bedingung (Meldung kommt, wenn …)", "default": "true",
+      "options": [
+        { "value": "true", "label": "Wert ist true / ≠ 0" },
+        { "value": "false", "label": "Wert ist false / 0" },
+        { "value": "gt", "label": "Wert > Grenzwert" },
+        { "value": "lt", "label": "Wert < Grenzwert" },
+        { "value": "eq", "label": "Wert = Grenzwert" },
+        { "value": "ne", "label": "Wert ≠ Grenzwert" }
+      ],
+      "hidden": "!data.enabled", "xs": 12, "sm": 6
+    },
+    "limit": { "type": "text", "label": "Grenzwert (Zahl oder Text)", "default": "", "hidden": "!data.enabled || ['true','false'].includes(data.condition)", "xs": 12, "sm": 6 },
+    "delay": { "type": "number", "label": "Verzögerung kommend (Sekunden)", "min": 0, "default": 0, "hidden": "!data.enabled", "xs": 12, "sm": 6 }
+  }
+}
