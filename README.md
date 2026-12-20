@@ -24,3 +24,9 @@ Klassen ohne Quittierpflicht gelten sofort als quittiert.
 `vis1/meldeliste-widgets.json` in VIS 1 importieren (Widgets → Import). Enthält zwei Basic-HTML-Widgets mit
 Binding `{stoermeldung.0.alarms.html}` / `…htmlHistory` und einen „Alle quittieren"-Button. Ein Klick auf eine
 unquittierte Zeile quittiert diese Meldung. Es wird kein JavaScript im Widget benötigt.
+
+## Updates / Datensicherheit
+Instanz-Einstellungen und Datenpunkt-Konfiguration bleiben bei Updates erhalten. Die Historie wird als Datei
+(`history.json`, mit Formatversion und Sicherungskopie `history.bak.json`) im Adapter-Dateispeicher gesichert und
+zusätzlich im Datenpunkt `alarms.history`. Beim Start wird in dieser Reihenfolge gelesen: Datei → Sicherung → Datenpunkt.
+Ältere Formate werden automatisch migriert.

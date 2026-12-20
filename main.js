@@ -15,18 +15,11 @@ class Stoermeldung extends utils.Adapter {
         this.on('objectChange', (id, obj) => this.onObjectChange(id, obj));
         this.on('message', obj => this.onMessage(obj));
         this.on('unload', cb => this.onUnload(cb));
+        this.lastSaved = null;
     }
 
     async onReady() {
-        try {
-            const st = await this.getStateAsync('alarms.history');
-            if (st && st.val) {
-                this.records = JSON.parse(st.val);
-            }
-        } catch (e) {
-            this.log.warn(`Historie konnte nicht gelesen werden: ${e.message}`);
-            this.records = [];
-        }
+        this.records = await this.loadRecords();
 
         // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
         const view = await this.getObjectViewAsync('system', 'custom', {});
@@ -47,6 +40,49 @@ class Stoermeldung extends utils.Adapter {
         }
         this.publish();
         this.log.info(`${Object.keys(this.watched).length} Datenpunkte werden überwacht`);
+    }
+
+    // Datenformat: { version: 1, records: [...] }; ältere Formate werden migriert.
+    migrate(data) {
+        if (Array.isArray(data)) {
+            data = { version: 1, records: data }; // Format 0: reine Liste
+        }
+        if (!data || !Array.isArray(data.records)) {
+            throw new Error('ungültiges Format');
+        }
+        // künftige Migrationen hier: if (data.version < 2) { ...; data.version = 2; }
+        return data.records;
+    }
+
+    async loadRecords() {
+        const sources = [
+            async () => (await this.readFileAsync(this.namespace, 'history.json')).file,
+            async () => (await this.readFileAsync(this.namespace, 'history.bak.json')).file,
+            async () => (await this.getStateAsync('alarms.history')).val,
+        ];
+        for (const src of sources) {
+            try {
+                const raw = await src();
+                return this.migrate(JSON.parse(raw.toString()));
+            } catch (e) {
+                this.log.debug(`Historienquelle nicht lesbar: ${e.message}`);
+            }
+        }
+        return [];
+    }
+
+    async saveRecords() {
+        const json = JSON.stringify({ version: 1, records: this.records });
+        try {
+            if (this.lastSaved) {
+                await this.writeFileAsync(this.namespace, 'history.bak.json', this.lastSaved);
+            }
+            await this.writeFileAsync(this.namespace, 'history.json', json);
+            this.lastSaved = json;
+        } catch (e) {
+            this.log.warn(`Historie konnte nicht in Datei gespeichert werden: ${e.message}`);
+        }
+        this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
     }
 
     applyCustom(oid, cfg) {
@@ -248,9 +284,7 @@ class Stoermeldung extends utils.Adapter {
             ack: true,
         });
         clearTimeout(this.saveTimer);
-        this.saveTimer = setTimeout(() => {
-            this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
-        }, 1000);
+        this.saveTimer = setTimeout(() => this.saveRecords(), 1000);
     }
 
     onMessage(obj) {
@@ -260,11 +294,11 @@ class Stoermeldung extends utils.Adapter {
         }
     }
 
-    onUnload(callback) {
+    async onUnload(callback) {
         try {
             Object.values(this.timers).forEach(t => clearTimeout(t));
             clearTimeout(this.saveTimer);
-            this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
+            await this.saveRecords();
         } finally {
             callback();
         }
