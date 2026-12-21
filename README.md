@@ -21,9 +21,12 @@ Klassen ohne Quittierpflicht gelten sofort als quittiert.
 `ack` (Meldungs-ID schreiben), `ackAll` (Button), `clearHistory` (Button).
 
 ## VIS 1
-`vis1/meldeliste-widgets.json` in VIS 1 importieren (Widgets → Import): ein Listen-Widget (`{stoermeldung.0.alarms.view}`),
-ein „Alle quittieren"-Button und ein Umschalt-Button Aktuell/Historie (`{stoermeldung.0.alarms.viewButton}`). Ein Klick auf eine
-unquittierte Zeile quittiert diese Meldung. Es wird kein JavaScript im Widget benötigt.
+`vis1/meldeliste-widgets.json` in VIS 1 importieren (Widgets → Import). Enthält zwei HTML-Widgets ohne JavaScript:
+1. **Kompaktansicht** (`{stoermeldung.0.alarms.viewCompact}`): die neuesten Meldungen (Anzahl einstellbar, Standard 4, unquittierte zuerst),
+   „+ n weitere" und ein Button „Alle anzeigen".
+2. **Popup** (`{stoermeldung.0.alarms.popup}`): wird per Sichtbarkeits-Bedingung auf `stoermeldung.0.alarms.popupOpen` = true
+   eingeblendet. Enthält Schließen, Alle quittieren, Umschalter Aktuell/Historie und die volle Liste.
+Ein Klick auf eine unquittierte Zeile quittiert diese Meldung. Das Popup-Widget in der View groß und mittig platzieren (z-index hoch, ist voreingestellt).
 
 ## Updates / Datensicherheit
 Instanz-Einstellungen und Datenpunkt-Konfiguration bleiben bei Updates erhalten. Die Historie wird als Datei

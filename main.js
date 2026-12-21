@@ -1,7 +1,7 @@
 'use strict';
 
 const utils = require('@iobroker/adapter-core');
-const { renderHtml } = require('./lib/render');
+const { renderHtml, renderCompact, renderPopup } = require('./lib/render');
 
 class Stoermeldung extends utils.Adapter {
     constructor(options) {
@@ -361,6 +361,14 @@ class Stoermeldung extends utils.Adapter {
         const activeHtml = renderHtml(active, { ns: this.namespace, ackButtons: true });
         const histHtml = renderHtml(this.records, { ns: this.namespace, ackButtons: false });
         this.setState('alarms.view', { val: this.showHistory ? histHtml : activeHtml, ack: true });
+        this.setState('alarms.viewCompact', {
+            val: renderCompact(active, { ns: this.namespace, limit: Number(this.config.compactRows) || 4 }),
+            ack: true,
+        });
+        this.setState('alarms.popup', {
+            val: renderPopup(this.showHistory ? histHtml : activeHtml, { ns: this.namespace, showHistory: this.showHistory }),
+            ack: true,
+        });
         this.setState('alarms.viewButton', {
             val: `<button style="width:100%;height:100%;font:bold 15px sans-serif;cursor:pointer" onclick="vis.setValue('${this.namespace}.alarms.toggleView', true)">${
                 this.showHistory ? 'Aktuelle Meldungen anzeigen' : 'Historie anzeigen'

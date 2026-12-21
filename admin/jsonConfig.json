@@ -3,6 +3,7 @@
   "i18n": false,
   "items": {
     "maxHistory": { "type": "number", "label": "Maximale Anzahl Meldungen in der Historie", "min": 10, "max": 20000, "default": 1000, "xs": 12, "md": 6 },
+    "compactRows": { "type": "number", "label": "Zeilen in der Kompaktansicht", "min": 1, "max": 20, "default": 4, "xs": 12, "md": 6 },
     "classes": {
       "type": "table",
       "label": "Meldeklassen",
