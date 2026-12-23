@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "news": {
+      "0.3.1": {
+        "en": "fix admin tab path (404)",
+        "de": "Admin-Seite: Pfad korrigiert (404)"
+      },
       "0.3.0": {
         "en": "own admin page for all alarm points",
         "de": "Eigene Admin-Seite \"Störmeldungen\" für alle Datenpunkte"
@@ -101,7 +105,6 @@
         "en": "Alarms",
         "de": "Störmeldungen"
       },
-      "link": "tab.html",
       "singleton": true,
       "order": 120
     }

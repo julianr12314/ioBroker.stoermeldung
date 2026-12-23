@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.3.1 – 2026-12-23
+- Behoben: Die Admin-Seite „Störmeldungen" meldete 404 (Datei /tab.html nicht gefunden). Admin nimmt `adminTab.link` wörtlich als Pfad ab Admin-Wurzel;
+  `link` entfällt jetzt, damit gilt der Standardpfad `adapter/stoermeldung/tab.html`.
+
 ## 0.3.0 – 2026-12-23
 - Neu: eigene Admin-Seite „Störmeldungen" (Menüpunkt links) mit allen überwachten Datenpunkten in einer Tabelle:
   Suche, Filter nach Klasse und Raum, mehrere Zeilen gemeinsam ändern oder entfernen, Datenpunkte hinzufügen, Zusatzwerte zum Aufklappen, ein Speichern-Knopf.
