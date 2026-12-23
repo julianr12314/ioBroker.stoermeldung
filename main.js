@@ -1,7 +1,7 @@
 'use strict';
 
 const utils = require('@iobroker/adapter-core');
-const { renderHtml, renderCompact, renderPopup } = require('./lib/render');
+const { renderHtml, renderCompact, renderPopup, renderFilterBar } = require('./lib/render');
 
 class Stoermeldung extends utils.Adapter {
     constructor(options) {
@@ -10,8 +10,11 @@ class Stoermeldung extends utils.Adapter {
         this.watched = {}; // oid -> Konfiguration
         this.timers = {}; // oid -> Verzögerungs-Timer
         this.meta = {}; // oid -> { name, room, func }
-        this.values = {}; // oid -> letzter Wert (für Platzhalter im Meldetext)
+        this.values = {}; // oid -> letzter Wert (für Zusatzwerte im Meldetext)
+        this.extraInfo = {}; // oid -> { states, unit }
         this.refSubscribed = {};
+        this.lastToggle = {}; // oid -> letzter Wert des Toggle-Bits
+        this.filter = { cls: '', room: '', period: 'all' };
         this.saveTimer = null;
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -29,6 +32,7 @@ class Stoermeldung extends utils.Adapter {
             native: {},
         });
         this.records = await this.loadRecords();
+        await this.applyPoints();
 
         // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
         const view = await this.getObjectViewAsync('system', 'custom', {});
@@ -44,6 +48,15 @@ class Stoermeldung extends utils.Adapter {
         this.subscribeStates('alarms.clearHistory');
         this.subscribeStates('alarms.toggleView');
         this.subscribeStates('alarms.showHistory');
+        this.subscribeStates('alarms.filterClass');
+        this.subscribeStates('alarms.filterRoom');
+        this.subscribeStates('alarms.filterPeriod');
+        for (const [k, id] of [['cls', 'filterClass'], ['room', 'filterRoom'], ['period', 'filterPeriod']]) {
+            const f = await this.getStateAsync(`alarms.${id}`);
+            if (f && f.val) {
+                this.filter[k] = String(f.val);
+            }
+        }
         const sh = await this.getStateAsync('alarms.showHistory');
         this.showHistory = !!(sh && sh.val);
 
@@ -133,38 +146,78 @@ class Stoermeldung extends utils.Adapter {
         await this.loadRefs(oid);
     }
 
-    // Platzhalter im Meldetext: {datenpunkt.id} oder {datenpunkt.id:2} (2 Nachkommastellen)
-    refs(text) {
-        const out = [];
-        String(text || '').replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, oid) => out.push(oid));
+    // Zusatzwerte {1} und {2} (Datenpunkt im Zahnrad gewählt). Alte Schreibweise {datenpunkt.id} bleibt lesbar.
+    refs(oid) {
+        const cfg = this.watched[oid] || {};
+        const out = [cfg.v1Oid, cfg.v2Oid].filter(Boolean);
+        String(cfg.text || '').replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, ref) => {
+            if (ref !== '1' && ref !== '2') {
+                out.push(ref);
+            }
+        });
         return out;
     }
 
-    formatValue(v, decimals) {
+    // Text/Zahl eines Datenpunktwerts: Zustandstexte aus common.states, sonst Rohwert
+    formatExtra(ref, unit, decimals) {
+        const v = this.values[ref];
         if (v === undefined || v === null) {
             return '?';
         }
-        if (typeof v === 'number') {
-            const t = decimals === undefined ? String(Math.round(v * 1e6) / 1e6) : v.toFixed(Number(decimals));
-            return t.replace('.', ',');
+        const info = this.extraInfo[ref] || {};
+        const st = info.states;
+        if (st && !Array.isArray(st) && typeof st === 'object' && st[String(v)] !== undefined) {
+            return String(st[String(v)]);
         }
-        return String(v);
+        if (Array.isArray(st) && st[Number(v)] !== undefined) {
+            return String(st[Number(v)]);
+        }
+        let t;
+        if (typeof v === 'number') {
+            const d = decimals === undefined || decimals === '' || decimals === null ? undefined : Number(decimals);
+            t = (d === undefined ? String(Math.round(v * 1e6) / 1e6) : v.toFixed(d)).replace('.', ',');
+        } else {
+            t = String(v);
+        }
+        const u = unit !== undefined && unit !== null && String(unit) !== '' ? String(unit) : info.unit || '';
+        return u ? `${t} ${u}` : t;
     }
 
-    fillText(text) {
-        return String(text).replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, oid, dec) =>
-            this.formatValue(this.values[oid], dec),
-        );
+    extraValues(oid) {
+        const cfg = this.watched[oid] || {};
+        const out = [];
+        if (cfg.v1Oid) {
+            out.push(this.formatExtra(cfg.v1Oid, cfg.v1Unit, cfg.v1Dec));
+        }
+        if (cfg.v2Oid) {
+            out.push(this.formatExtra(cfg.v2Oid, cfg.v2Unit, cfg.v2Dec));
+        }
+        return out;
+    }
+
+    fillText(oid, text) {
+        const cfg = this.watched[oid] || {};
+        return String(text).replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, ref, dec) => {
+            if (ref === '1') {
+                return cfg.v1Oid ? this.formatExtra(cfg.v1Oid, cfg.v1Unit, cfg.v1Dec) : '?';
+            }
+            if (ref === '2') {
+                return cfg.v2Oid ? this.formatExtra(cfg.v2Oid, cfg.v2Unit, cfg.v2Dec) : '?';
+            }
+            return this.formatExtra(ref, '', dec); // 0.1.9-Schreibweise
+        });
     }
 
     async loadRefs(oid) {
-        for (const ref of this.refs(this.watched[oid] && this.watched[oid].text)) {
+        for (const ref of this.refs(oid)) {
             if (!this.refSubscribed[ref]) {
                 this.refSubscribed[ref] = true;
                 this.subscribeForeignStates(ref);
             }
             const st = await this.getForeignStateAsync(ref);
             this.values[ref] = st ? st.val : undefined;
+            const obj = await this.getForeignObjectAsync(ref);
+            this.extraInfo[ref] = { states: obj && obj.common && obj.common.states, unit: obj && obj.common && obj.common.unit };
         }
     }
 
@@ -236,6 +289,16 @@ class Stoermeldung extends utils.Adapter {
             }
             return;
         }
+        for (const [k, sid] of [['cls', 'filterClass'], ['room', 'filterRoom'], ['period', 'filterPeriod']]) {
+            if (id === `${this.namespace}.alarms.${sid}`) {
+                if (!state.ack) {
+                    this.filter[k] = String(state.val || (k === 'period' ? 'all' : ''));
+                    this.setState(`alarms.${sid}`, { val: this.filter[k], ack: true });
+                    this.publish();
+                }
+                return;
+            }
+        }
         if (id === `${this.namespace}.alarms.clearHistory`) {
             if (!state.ack) {
                 this.records = this.records.filter(r => !this.isDone(r));
@@ -287,13 +350,36 @@ class Stoermeldung extends utils.Adapter {
         return this.records.find(r => r.oid === oid && !r.gone);
     }
 
+    markGone(rec) {
+        rec.gone = Date.now();
+        const vals = this.extraValues(rec.oid);
+        if (vals.length) {
+            rec.valuesGone = vals;
+        }
+    }
+
     evaluate(oid, value, initial) {
         const cfg = this.watched[oid];
         if (!cfg) {
             return;
         }
-        const met = this.conditionMet(cfg, value);
+        if (cfg.condition === 'toggle') {
+            return this.evaluateToggle(oid, value, initial);
+        }
         const active = this.activeRecord(oid);
+        const cond = cfg.condition || 'true';
+        const hyst = cfg.hyst === undefined || cfg.hyst === null ? '' : String(cfg.hyst).replace(',', '.');
+        if (active && hyst !== '' && (cond === 'gt' || cond === 'lt') && !isNaN(Number(hyst))) {
+            // Hysterese: die Meldung geht erst bei "Geht bei"
+            const nv = Number(typeof value === 'string' ? value.replace(',', '.') : value);
+            const cleared = cond === 'gt' ? nv <= Number(hyst) : nv >= Number(hyst);
+            if (!cleared) {
+                return;
+            }
+            this.markGone(active);
+            return;
+        }
+        const met = this.conditionMet(cfg, value);
         if (met) {
             if (active || this.timers[oid]) {
                 return;
@@ -317,9 +403,31 @@ class Stoermeldung extends utils.Adapter {
                 delete this.timers[oid];
             }
             if (active) {
-                active.gone = Date.now();
+                this.markGone(active);
             }
         }
+    }
+
+    // Verbindungsüberwachung: das Bit muss regelmäßig wechseln, sonst kommt die Störung
+    evaluateToggle(oid, value, initial) {
+        const cfg = this.watched[oid];
+        if (!initial && this.lastToggle[oid] === value) {
+            return; // kein Wechsel
+        }
+        this.lastToggle[oid] = value;
+        const active = this.activeRecord(oid);
+        if (active && !initial) {
+            this.markGone(active); // Bit wechselt wieder = Verbindung wieder da
+        }
+        clearTimeout(this.timers[oid]);
+        const secs = Number(cfg.toggleTimeout) > 0 ? Number(cfg.toggleTimeout) : 10;
+        this.timers[oid] = setTimeout(() => {
+            delete this.timers[oid];
+            if (this.watched[oid] && !this.activeRecord(oid)) {
+                this.createRecord(oid);
+                this.publish();
+            }
+        }, secs * 1000);
     }
 
     getClass(id) {
@@ -336,7 +444,8 @@ class Stoermeldung extends utils.Adapter {
             id: `${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
             oid,
             // Platzhalterwerte werden beim Auslösen festgehalten
-            text: cfg.text && String(cfg.text).trim() ? this.fillText(String(cfg.text).trim()) : meta.name || oid,
+            text: cfg.text && String(cfg.text).trim() ? this.fillText(oid, String(cfg.text).trim()) : meta.name || oid,
+            valuesCome: this.extraValues(oid),
             room: meta.room || '',
             func: meta.func || '',
             cls: cls.id,
@@ -347,6 +456,7 @@ class Stoermeldung extends utils.Adapter {
             gone: 0,
             ack: cls.needsAck === false ? now : 0,
         });
+        this.notifyTelegram(this.records[0], cfg, cls);
         const max = Number(this.config.maxHistory) || 1000;
         while (this.records.length > max) {
             // älteste erledigte Meldung entfernen
@@ -361,6 +471,85 @@ class Stoermeldung extends utils.Adapter {
         }
     }
 
+    // Telegram nur beim Kommen: je Klasse, je Datenpunkt "wie Klasse" / "immer" / "nie"
+    notifyTelegram(rec, cfg, cls) {
+        const mode = cfg.telegram || 'class';
+        if (mode === 'never' || (mode === 'class' && !cls.telegram)) {
+            return;
+        }
+        const where = [rec.room, rec.func].filter(Boolean).join(' / ');
+        const text = `${rec.className}: ${rec.text}${where ? ` (${where})` : ''}`;
+        try {
+            this.sendTo(this.config.telegramInstance || 'telegram.0', 'send', { text });
+        } catch (e) {
+            this.log.warn(`Telegram konnte nicht gesendet werden: ${e.message}`);
+        }
+    }
+
+    rowToCfg(row) {
+        const cfg = {};
+        for (const k of ['enabled', 'text', 'class', 'condition', 'limit', 'hyst', 'delay', 'toggleTimeout', 'telegram',
+            'v1Oid', 'v1Unit', 'v1Dec', 'v2Oid', 'v2Unit', 'v2Dec']) {
+            if (row[k] !== undefined && row[k] !== null && row[k] !== '') {
+                cfg[k] = row[k];
+            }
+        }
+        cfg.enabled = row.enabled !== false;
+        return cfg;
+    }
+
+    // Übersichtstabelle (Instanz-Einstellungen) in die Zahnrad-Konfiguration der Datenpunkte schreiben –
+    // nur wenn sich die Tabelle seit dem letzten Mal geändert hat. Gelöscht werden nur Zeilen, die vorher aus der Tabelle kamen.
+    async applyPoints() {
+        const points = (this.config.points || []).filter(p => p && p.oid);
+        const hash = JSON.stringify(points);
+        const prev = await this.getStateAsync('info.pointsHash');
+        if (prev && prev.val === hash) {
+            return;
+        }
+        let applied = [];
+        try {
+            applied = JSON.parse(((await this.getStateAsync('info.pointsApplied')) || {}).val || '[]');
+        } catch {
+            applied = [];
+        }
+        for (const row of points) {
+            const obj = await this.getForeignObjectAsync(row.oid);
+            if (!obj) {
+                this.log.warn(`Datenpunkt ${row.oid} existiert nicht und wird übersprungen`);
+                continue;
+            }
+            obj.common.custom = obj.common.custom || {};
+            obj.common.custom[this.namespace] = this.rowToCfg(row);
+            await this.setForeignObjectAsync(row.oid, obj);
+        }
+        const keep = new Set(points.map(p => p.oid));
+        for (const oid of applied.filter(o => !keep.has(o))) {
+            const obj = await this.getForeignObjectAsync(oid);
+            if (obj && obj.common.custom && obj.common.custom[this.namespace]) {
+                delete obj.common.custom[this.namespace];
+                await this.setForeignObjectAsync(oid, obj);
+            }
+        }
+        await this.setStateAsync('info.pointsApplied', { val: JSON.stringify([...keep]), ack: true });
+        await this.setStateAsync('info.pointsHash', { val: hash, ack: true });
+        this.log.info(`${points.length} Datenpunkte aus der Übersichtstabelle übernommen`);
+    }
+
+    // Button "Aus Zahnrädern einlesen": aktuelle Custom-Konfigurationen als Tabellenzeilen
+    async loadPoints() {
+        const view = await this.getObjectViewAsync('system', 'custom', {});
+        const points = [];
+        for (const row of (view && view.rows) || []) {
+            const cfg = row.value && row.value[this.namespace];
+            if (cfg) {
+                points.push({ oid: row.id, ...cfg });
+            }
+        }
+        points.sort((a, b) => a.oid.localeCompare(b.oid));
+        return points;
+    }
+
     isDone(r) {
         return !!r.gone && !!r.ack;
     }
@@ -373,6 +562,20 @@ class Stoermeldung extends utils.Adapter {
             }
         }
         this.publish();
+    }
+
+    filterRecords(list) {
+        const f = this.filter;
+        let since = 0;
+        const now = new Date();
+        if (f.period === 'today') {
+            since = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        } else if (f.period === '7') {
+            since = Date.now() - 7 * 86400000;
+        } else if (f.period === '30') {
+            since = Date.now() - 30 * 86400000;
+        }
+        return list.filter(r => (!f.cls || r.cls === f.cls) && (!f.room || r.room === f.room) && r.come >= since);
     }
 
     setShowHistory(on) {
@@ -401,7 +604,9 @@ class Stoermeldung extends utils.Adapter {
             ack: true,
         });
         const activeHtml = renderHtml(active, { ns: this.namespace, ackButtons: true });
-        const histHtml = renderHtml(this.records, { ns: this.namespace, ackButtons: false });
+        const filtered = this.filterRecords(this.records);
+        const histHtml = renderFilterBar(this.records, this.config.classes || [], this.filter, this.namespace)
+            + renderHtml(filtered, { ns: this.namespace, ackButtons: false });
         this.setState('alarms.view', { val: this.showHistory ? histHtml : activeHtml, ack: true });
         this.setState('alarms.viewCompact', {
             val: renderCompact(active, { ns: this.namespace, limit: Number(this.config.compactRows) || 4 }),
@@ -421,7 +626,12 @@ class Stoermeldung extends utils.Adapter {
         this.saveTimer = setTimeout(() => this.saveRecords(), 1000);
     }
 
-    onMessage(obj) {
+    async onMessage(obj) {
+        if (obj && obj.command === 'loadPoints') {
+            const points = await this.loadPoints();
+            this.sendTo(obj.from, obj.command, { native: { points }, saveConfig: true, result: `${points.length} Datenpunkte eingelesen` }, obj.callback);
+            return;
+        }
         if (obj && obj.command === 'getClasses') {
             const list = (this.config.classes || []).map(c => ({ value: c.id, label: c.name }));
             this.sendTo(obj.from, obj.command, list, obj.callback);

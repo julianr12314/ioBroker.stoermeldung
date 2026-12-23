@@ -7,14 +7,32 @@ ioBroker Admin → Adapter → „Aus eigener URL installieren" (Katze/GitHub-Sy
 `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo muss öffentlich sein). Danach eine Instanz anlegen.
 
 ## Einrichtung
-1. **Instanz-Einstellungen:** Meldeklassen (Name, Farbe, Quittierpflicht) hinzufügen/ändern/umbenennen; max. Historienlänge (Standard 1000).
-   Die ID einer Klasse bleibt beim Umbenennen gleich – Datenpunkte behalten ihre Zuordnung.
-2. **Pro Datenpunkt:** Objekte → Zahnrad (Custom-Einstellungen) bei „stoermeldung.0":
-   Meldetext (leer = Name des Datenpunkts; Raum und Funktion kommen automatisch aus den Aufzählungen), Klasse, Bedingung (true / false / > / < / = / ≠ Grenzwert), Verzögerung in Sekunden.
+1. **Instanz-Einstellungen → Allgemein:** Historienlänge (Standard 1000), Zeilen der Kompaktansicht (Standard 4), Telegram-Instanz (`telegram.0`).
+2. **Meldeklassen:** Name, Farbe, Quittierpflicht und Haken „Telegram" je Klasse. Die ID bleibt beim Umbenennen gleich.
+3. **Pro Datenpunkt** (Objekte → Zahnrad bei „stoermeldung.0") **oder gesammelt in der Tabelle** „Datenpunkte (Übersicht)":
+   Meldetext (leer = Name des Datenpunkts), Klasse, Bedingung, Grenzwert, „Geht bei", Verzögerung, Telegram, Zusatzwerte.
 
-**Werte im Meldetext:** Mit `{datenpunkt.id}` fügst du den Wert eines anderen Datenpunkts ein, z. B.
-`Störung Füllstand {0_userdata.0.Fuellstand} %` wird zu „Störung Füllstand 50 %". `{id:1}` rundet auf 1 Nachkommastelle.
-Der Wert wird beim Auslösen der Meldung **festgehalten** und steht so auch in der Historie.
+### Bedingungen
+true / false / > / < / = / ≠ Grenzwert mit optionaler Verzögerung. **Geht bei** (nur > und <): Hysterese – die Meldung geht erst, wenn der
+Wert die Schwelle erreicht (leer = geht sofort bei Rückkehr). **Verbindung (Toggle-Bit):** Der Datenpunkt muss regelmäßig wechseln
+(z. B. 1 Hz). Wechselt er länger als „Störung nach … Sekunden" (Standard 10) nicht, kommt die Störung. Sie geht, sobald das Bit wieder wechselt.
+
+### Zusatzwerte im Meldetext
+Im Zahnrad bzw. der Tabelle bis zu zwei Datenpunkte wählen (mit Einheit und Nachkommastellen; Einheit leer = aus dem Datenpunkt) und im Text mit
+`{1}` und `{2}` einsetzen, z. B. `Störung Füllstand {1}`. Die Werte werden beim Auslösen **festgehalten**. Texte kommen aus der Werteliste
+(`common.states`) des Datenpunkts, sonst der Rohwert; nicht lesbar = „?". In der Historie steht zusätzlich der Wert beim Gehen („Werte": kommend → gegangen).
+(Die Schreibweise `{datenpunkt.id}` aus 0.1.9 funktioniert weiter.)
+
+### Telegram
+Nachricht nur beim **Kommen**, rund um die Uhr. Pro Klasse Haken „Telegram"; je Datenpunkt „Wie Klasse" (Standard), „Immer" oder „Nie".
+
+### Historie filtern
+Im Popup über der Historie: Klasse, Raum und Zeitraum (Alle, Heute, 7 Tage, 30 Tage). Auch als Datenpunkte `alarms.filterClass`, `alarms.filterRoom`, `alarms.filterPeriod`.
+
+### Übersichtstabelle
+Reiter „Datenpunkte (Übersicht)": **Aus Zahnrädern einlesen**, ändern (Zeilen hinzufügen/löschen, Suche in den Spalten), **Speichern**. Beim Speichern/Neustart
+werden geänderte Tabellen in die Zahnrad-Einstellungen übernommen; in der Tabelle gelöschte Zeilen werden dort abgeschaltet. Danach gilt wieder, was zuletzt geändert wurde
+(Zahnrad oder Tabelle): vor dem Bearbeiten in der Tabelle immer erst „Aus Zahnrädern einlesen".
 
 ## Status
 Kommend → Kommend, quittiert → Gegangen → (Gegangen, quittiert = nur noch in der Historie).

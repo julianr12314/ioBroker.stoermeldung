@@ -2,22 +2,171 @@
   "type": "panel",
   "i18n": false,
   "items": {
-    "enabled": { "type": "checkbox", "label": "Als Störmeldung überwachen", "default": false, "xs": 12, "sm": 6 },
-    "text": { "type": "text", "label": "Meldetext (leer = Name des Datenpunkts; Werte einfügen mit {0_userdata.0.Fuellstand} oder {…:1} für 1 Nachkommastelle)", "default": "", "hidden": "!data.enabled", "xs": 12, "sm": 6 },
-    "class": { "type": "selectSendTo", "label": "Meldeklasse", "command": "getClasses", "hidden": "!data.enabled", "xs": 12, "sm": 6, "newLine": true },
-    "condition": {
-      "type": "select", "label": "Bedingung (Meldung kommt, wenn …)", "default": "true",
-      "options": [
-        { "value": "true", "label": "Wert ist true / ≠ 0" },
-        { "value": "false", "label": "Wert ist false / 0" },
-        { "value": "gt", "label": "Wert > Grenzwert" },
-        { "value": "lt", "label": "Wert < Grenzwert" },
-        { "value": "eq", "label": "Wert = Grenzwert" },
-        { "value": "ne", "label": "Wert ≠ Grenzwert" }
-      ],
-      "hidden": "!data.enabled", "xs": 12, "sm": 6
+    "enabled": {
+      "type": "checkbox",
+      "label": "Als Störmeldung überwachen",
+      "default": false,
+      "xs": 12,
+      "sm": 6
     },
-    "limit": { "type": "text", "label": "Grenzwert (Zahl oder Text)", "default": "", "hidden": "!data.enabled || ['true','false'].includes(data.condition)", "xs": 12, "sm": 6 },
-    "delay": { "type": "number", "label": "Verzögerung kommend (Sekunden)", "min": 0, "default": 0, "hidden": "!data.enabled", "xs": 12, "sm": 6 }
+    "text": {
+      "type": "text",
+      "label": "Meldetext (leer = Name des Datenpunkts; {1} und {2} = Zusatzwerte)",
+      "default": "",
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6
+    },
+    "class": {
+      "type": "selectSendTo",
+      "label": "Meldeklasse",
+      "command": "getClasses",
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6,
+      "newLine": true
+    },
+    "condition": {
+      "type": "select",
+      "label": "Bedingung (Meldung kommt, wenn …)",
+      "default": "true",
+      "options": [
+        {
+          "value": "true",
+          "label": "Wert ist true / ≠ 0"
+        },
+        {
+          "value": "false",
+          "label": "Wert ist false / 0"
+        },
+        {
+          "value": "gt",
+          "label": "Wert > Grenzwert"
+        },
+        {
+          "value": "lt",
+          "label": "Wert < Grenzwert"
+        },
+        {
+          "value": "eq",
+          "label": "Wert = Grenzwert"
+        },
+        {
+          "value": "ne",
+          "label": "Wert ≠ Grenzwert"
+        },
+        {
+          "value": "toggle",
+          "label": "Verbindung (Toggle-Bit): Störung, wenn das Bit nicht mehr wechselt"
+        }
+      ],
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6
+    },
+    "limit": {
+      "type": "text",
+      "label": "Grenzwert (Zahl oder Text)",
+      "default": "",
+      "hidden": "!data.enabled || !['gt','lt','eq','ne'].includes(data.condition)",
+      "xs": 12,
+      "sm": 6
+    },
+    "hyst": {
+      "type": "text",
+      "label": "Geht bei (Hysterese, leer = geht sofort bei Rückkehr)",
+      "default": "",
+      "hidden": "!data.enabled || !['gt','lt'].includes(data.condition)",
+      "xs": 12,
+      "sm": 6
+    },
+    "delay": {
+      "type": "number",
+      "label": "Verzögerung kommend (Sekunden)",
+      "min": 0,
+      "default": 0,
+      "hidden": "!data.enabled || data.condition === 'toggle'",
+      "xs": 12,
+      "sm": 6
+    },
+    "toggleTimeout": {
+      "type": "number",
+      "label": "Störung nach (Sekunden ohne Wechsel)",
+      "min": 1,
+      "default": 10,
+      "hidden": "!data.enabled || data.condition !== 'toggle'",
+      "xs": 12,
+      "sm": 6
+    },
+    "telegram": {
+      "type": "select",
+      "label": "Telegram (nur beim Kommen)",
+      "default": "class",
+      "options": [
+        {
+          "value": "class",
+          "label": "Wie Klasse"
+        },
+        {
+          "value": "always",
+          "label": "Immer"
+        },
+        {
+          "value": "never",
+          "label": "Nie"
+        }
+      ],
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6
+    },
+    "v1Oid": {
+      "type": "objectId",
+      "label": "Zusatzwert {1}: Datenpunkt",
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6,
+      "newLine": true
+    },
+    "v1Unit": {
+      "type": "text",
+      "label": "Einheit {1} (leer = aus dem Datenpunkt)",
+      "hidden": "!data.enabled || !data.v1Oid",
+      "xs": 6,
+      "sm": 3
+    },
+    "v1Dec": {
+      "type": "number",
+      "label": "Nachkommastellen {1}",
+      "min": 0,
+      "max": 6,
+      "hidden": "!data.enabled || !data.v1Oid",
+      "xs": 6,
+      "sm": 3
+    },
+    "v2Oid": {
+      "type": "objectId",
+      "label": "Zusatzwert {2}: Datenpunkt",
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6,
+      "newLine": true
+    },
+    "v2Unit": {
+      "type": "text",
+      "label": "Einheit {2} (leer = aus dem Datenpunkt)",
+      "hidden": "!data.enabled || !data.v2Oid",
+      "xs": 6,
+      "sm": 3
+    },
+    "v2Dec": {
+      "type": "number",
+      "label": "Nachkommastellen {2}",
+      "min": 0,
+      "max": 6,
+      "hidden": "!data.enabled || !data.v2Oid",
+      "xs": 6,
+      "sm": 3
+    }
   }
 }

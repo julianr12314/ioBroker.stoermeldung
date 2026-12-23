@@ -1,0 +1,25 @@
+# Installation und Test (Version 0.2.0)
+
+## Installieren / aktualisieren
+1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.2.0 läuft.
+3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
+   Für Telegram musst du bei den Klassen den Haken „Telegram" selbst setzen.
+
+## Testplan (mit einem Test-Datenpunkt, z. B. `0_userdata.0.Test_Stoerung`)
+| # | Einstellung am Datenpunkt | Aktion | Erwartung |
+|---|---|---|---|
+| 1 | aktiv, Meldetext leer, Klasse Störung, Bedingung true | Wert auf true | Meldung „kommend" mit dem Namen des Datenpunkts; Raum/Funktion in den Spalten |
+| 2 | wie 1 | Wert auf false | Status „Gegangen" (kräftig gefärbt bis quittiert) |
+| 3 | Klasse mit Quittierpflicht | Zeile anklicken / „Alle quittieren" | quittiert, nach „Gegangen + quittiert" nur noch in der Historie |
+| 4 | Zusatzwert {1} = Füllstand-Datenpunkt, Meldetext `Störung Füllstand {1}` | Füllstand 50, Störung auslösen, Füllstand 20, Störung beenden | Text „Störung Füllstand 50 %"; Historie „Werte: 50 % → 20 %" |
+| 5 | Zusatzwert mit Werteliste (z. B. Betriebsart) | auslösen | Text statt Zahl (aus `common.states`); ohne Liste der Rohwert; nicht lesbar „?" |
+| 6 | Bedingung > 80, „Geht bei" 70 | Wert 85 → 75 → 69 | kommt bei 85, bleibt bei 75, geht bei 69 |
+| 7 | Bedingung „Verbindung (Toggle-Bit)", Zeit 10 s | Bit zyklisch wechseln lassen, dann stoppen | nach 10 s ohne Wechsel Störung; wechselt das Bit wieder, geht sie |
+| 8 | Klasse mit Haken Telegram, Datenpunkt „Wie Klasse" | auslösen | Telegram-Nachricht nur beim Kommen, nicht beim Gehen |
+| 9 | Datenpunkt „Nie" / bei Klasse ohne Haken „Immer" | auslösen | keine bzw. doch eine Nachricht |
+| 10 | Popup → Historie | Klasse/Raum/Zeitraum wählen | Liste filtert, Klassenfarben bleiben |
+| 11 | Reiter „Datenpunkte (Übersicht)" | „Aus Zahnrädern einlesen", Text ändern, Speichern | Zahnrad des Datenpunkts zeigt den neuen Text; Zeile löschen schaltet ihn ab |
+| 12 | Adapter neu starten / aktualisieren | – | offene Meldungen und Historie sind noch da |
+
+Fehlt Telegram: im Log nach „Telegram konnte nicht gesendet werden" suchen und die Telegram-Instanz in den Einstellungen prüfen.

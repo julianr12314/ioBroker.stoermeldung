@@ -1,13 +1,31 @@
 {
   "name": "iobroker.stoermeldung",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "description": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige (Kommend/Gegangen/Quittiert, Klassen, Historie)",
   "author": "Julian",
   "license": "MIT",
   "main": "main.js",
-  "repository": { "type": "git", "url": "git+https://github.com/julianr12314/ioBroker.stoermeldung.git" },
-  "keywords": ["ioBroker", "alarm", "stoermeldung", "meldeanzeige"],
-  "engines": { "node": ">=18" },
-  "dependencies": { "@iobroker/adapter-core": "^3.2.3" },
-  "files": ["admin/", "lib/", "main.js", "io-package.json", "LICENSE"]
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/julianr12314/ioBroker.stoermeldung.git"
+  },
+  "keywords": [
+    "ioBroker",
+    "alarm",
+    "stoermeldung",
+    "meldeanzeige"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.2.3"
+  },
+  "files": [
+    "admin/",
+    "lib/",
+    "main.js",
+    "io-package.json",
+    "LICENSE"
+  ]
 }

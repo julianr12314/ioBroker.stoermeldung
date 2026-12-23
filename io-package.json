@@ -1,16 +1,72 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.1.9",
-    "news": { "0.1.9": { "en": "placeholders for other state values in alarm text", "de": "Platzhalter für Werte anderer Datenpunkte im Meldetext" }, "0.1.8": { "en": "popup as separate VIS view (dialog)", "de": "Popup als eigene VIS-View (Dialog)" }, "0.1.7": { "en": "compact view and popup", "de": "Kompaktansicht und Popup" }, "0.1.6": { "en": "default text = object name, room/function columns, history keeps class color", "de": "Standardtext = Objektname, Raum/Funktion, Historie mit Klassenfarbe" }, "0.1.5": { "en": "add adapter icon", "de": "Adapter-Icon ergänzt" }, "0.1.4": { "en": "toggle between current and history", "de": "Umschalter Aktuell/Historie" }, "0.1.3": { "en": "fix history file storage (meta object)", "de": "Historien-Datei: meta-Objekt ergänzt" }, "0.1.2": { "en": "fix jsonConfig (i18n)", "de": "jsonConfig-Fehler behoben (i18n)" }, "0.1.1": { "en": "history stored in file with backup", "de": "Historie als Datei mit Sicherung" }, "0.1.0": { "en": "initial release", "de": "Erste Version" } },
+    "version": "0.2.0",
+    "news": {
+      "0.2.0": {
+        "en": "additional values, hysteresis, toggle-bit supervision, telegram, history filters, overview table",
+        "de": "Zusatzwerte, Hysterese, Verbindungsüberwachung (Toggle-Bit), Telegram, Historienfilter, Übersichtstabelle"
+      },
+      "0.1.9": {
+        "en": "placeholders for other state values in alarm text",
+        "de": "Platzhalter für Werte anderer Datenpunkte im Meldetext"
+      },
+      "0.1.8": {
+        "en": "popup as separate VIS view (dialog)",
+        "de": "Popup als eigene VIS-View (Dialog)"
+      },
+      "0.1.7": {
+        "en": "compact view and popup",
+        "de": "Kompaktansicht und Popup"
+      },
+      "0.1.6": {
+        "en": "default text = object name, room/function columns, history keeps class color",
+        "de": "Standardtext = Objektname, Raum/Funktion, Historie mit Klassenfarbe"
+      },
+      "0.1.5": {
+        "en": "add adapter icon",
+        "de": "Adapter-Icon ergänzt"
+      },
+      "0.1.4": {
+        "en": "toggle between current and history",
+        "de": "Umschalter Aktuell/Historie"
+      },
+      "0.1.3": {
+        "en": "fix history file storage (meta object)",
+        "de": "Historien-Datei: meta-Objekt ergänzt"
+      },
+      "0.1.2": {
+        "en": "fix jsonConfig (i18n)",
+        "de": "jsonConfig-Fehler behoben (i18n)"
+      },
+      "0.1.1": {
+        "en": "history stored in file with backup",
+        "de": "Historie als Datei mit Sicherung"
+      },
+      "0.1.0": {
+        "en": "initial release",
+        "de": "Erste Version"
+      }
+    },
     "title": "Störmeldung",
     "icon": "stoermeldung.png",
     "extIcon": "https://raw.githubusercontent.com/julianr12314/ioBroker.stoermeldung/main/admin/stoermeldung.png",
     "readme": "https://github.com/julianr12314/ioBroker.stoermeldung/blob/main/README.md",
-    "titleLang": { "en": "Alarm list", "de": "Störmeldung" },
-    "desc": { "en": "Alarm list like a Siemens KTP message display", "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige" },
-    "authors": ["Julian"],
-    "keywords": ["alarm", "stoermeldung"],
+    "titleLang": {
+      "en": "Alarm list",
+      "de": "Störmeldung"
+    },
+    "desc": {
+      "en": "Alarm list like a Siemens KTP message display",
+      "de": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige"
+    },
+    "authors": [
+      "Julian"
+    ],
+    "keywords": [
+      "alarm",
+      "stoermeldung"
+    ],
     "license": "MIT",
     "platform": "Javascript/Node.js",
     "mode": "daemon",
@@ -18,41 +74,356 @@
     "compact": true,
     "connectionType": "local",
     "dataSource": "push",
-    "adminUI": { "config": "json", "custom": "json" },
+    "adminUI": {
+      "config": "json",
+      "custom": "json"
+    },
     "supportCustoms": true,
     "materialize": false,
     "tier": 3,
-    "dependencies": [{ "js-controller": ">=5.0.0" }],
-    "globalDependencies": [{ "admin": ">=6.0.0" }]
+    "dependencies": [
+      {
+        "js-controller": ">=5.0.0"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=6.0.0"
+      }
+    ],
+    "messagebox": true
   },
   "native": {
     "maxHistory": 1000,
     "compactRows": 4,
     "classes": [
-      { "id": "stoerung", "name": "Störung", "color": "#e53935", "needsAck": true },
-      { "id": "warnung", "name": "Warnung", "color": "#fbc02d", "needsAck": true }
-    ]
+      {
+        "id": "stoerung",
+        "name": "Störung",
+        "color": "#e53935",
+        "needsAck": true,
+        "telegram": false
+      },
+      {
+        "id": "warnung",
+        "name": "Warnung",
+        "color": "#fbc02d",
+        "needsAck": true,
+        "telegram": false
+      }
+    ],
+    "telegramInstance": "telegram.0",
+    "points": []
   },
   "objects": [],
   "instanceObjects": [
-    { "_id": "data", "type": "meta", "common": { "name": "Daten (Historie)", "type": "meta.user" }, "native": {} },
-    { "_id": "alarms", "type": "channel", "common": { "name": "Meldungen" }, "native": {} },
-    { "_id": "alarms.active", "type": "state", "common": { "name": "Aktive Meldungen (JSON)", "type": "string", "role": "json", "read": true, "write": false, "def": "[]" }, "native": {} },
-    { "_id": "alarms.history", "type": "state", "common": { "name": "Historie (JSON)", "type": "string", "role": "json", "read": true, "write": false, "def": "[]" }, "native": {} },
-    { "_id": "alarms.html", "type": "state", "common": { "name": "Meldeliste als HTML (aktiv)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.htmlHistory", "type": "state", "common": { "name": "Historie als HTML", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.count", "type": "state", "common": { "name": "Anzahl aktive Meldungen", "type": "number", "role": "value", "read": true, "write": false, "def": 0 }, "native": {} },
-    { "_id": "alarms.unackCount", "type": "state", "common": { "name": "Anzahl nicht quittiert", "type": "number", "role": "value", "read": true, "write": false, "def": 0 }, "native": {} },
-    { "_id": "alarms.anyActive", "type": "state", "common": { "name": "Mindestens eine Meldung kommend", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
-    { "_id": "alarms.anyUnacked", "type": "state", "common": { "name": "Mindestens eine Meldung unquittiert", "type": "boolean", "role": "indicator.alarm", "read": true, "write": false, "def": false }, "native": {} },
-    { "_id": "alarms.view", "type": "state", "common": { "name": "Meldeliste (je nach Umschalter aktuell oder Historie, HTML)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.viewButton", "type": "state", "common": { "name": "Umschalt-Button (HTML)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.showHistory", "type": "state", "common": { "name": "Historie anzeigen (true) statt aktueller Meldungen", "type": "boolean", "role": "switch", "read": true, "write": true, "def": false }, "native": {} },
-    { "_id": "alarms.toggleView", "type": "state", "common": { "name": "Ansicht umschalten", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} },
-    { "_id": "alarms.viewCompact", "type": "state", "common": { "name": "Kompaktansicht: neueste Meldungen (HTML)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.popup", "type": "state", "common": { "name": "Popup-Inhalt: Buttons + volle Liste (HTML, für die Dialog-View)", "type": "string", "role": "html", "read": true, "write": false, "def": "" }, "native": {} },
-    { "_id": "alarms.ack", "type": "state", "common": { "name": "Meldung quittieren (Meldungs-ID schreiben)", "type": "string", "role": "text", "read": true, "write": true, "def": "" }, "native": {} },
-    { "_id": "alarms.ackAll", "type": "state", "common": { "name": "Alle quittieren", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} },
-    { "_id": "alarms.clearHistory", "type": "state", "common": { "name": "Historie löschen", "type": "boolean", "role": "button", "read": false, "write": true }, "native": {} }
+    {
+      "_id": "data",
+      "type": "meta",
+      "common": {
+        "name": "Daten (Historie)",
+        "type": "meta.user"
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms",
+      "type": "channel",
+      "common": {
+        "name": "Meldungen"
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.active",
+      "type": "state",
+      "common": {
+        "name": "Aktive Meldungen (JSON)",
+        "type": "string",
+        "role": "json",
+        "read": true,
+        "write": false,
+        "def": "[]"
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.history",
+      "type": "state",
+      "common": {
+        "name": "Historie (JSON)",
+        "type": "string",
+        "role": "json",
+        "read": true,
+        "write": false,
+        "def": "[]"
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.html",
+      "type": "state",
+      "common": {
+        "name": "Meldeliste als HTML (aktiv)",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.htmlHistory",
+      "type": "state",
+      "common": {
+        "name": "Historie als HTML",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.count",
+      "type": "state",
+      "common": {
+        "name": "Anzahl aktive Meldungen",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": 0
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.unackCount",
+      "type": "state",
+      "common": {
+        "name": "Anzahl nicht quittiert",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": 0
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.anyActive",
+      "type": "state",
+      "common": {
+        "name": "Mindestens eine Meldung kommend",
+        "type": "boolean",
+        "role": "indicator.alarm",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.anyUnacked",
+      "type": "state",
+      "common": {
+        "name": "Mindestens eine Meldung unquittiert",
+        "type": "boolean",
+        "role": "indicator.alarm",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.view",
+      "type": "state",
+      "common": {
+        "name": "Meldeliste (je nach Umschalter aktuell oder Historie, HTML)",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.viewButton",
+      "type": "state",
+      "common": {
+        "name": "Umschalt-Button (HTML)",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.showHistory",
+      "type": "state",
+      "common": {
+        "name": "Historie anzeigen (true) statt aktueller Meldungen",
+        "type": "boolean",
+        "role": "switch",
+        "read": true,
+        "write": true,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.toggleView",
+      "type": "state",
+      "common": {
+        "name": "Ansicht umschalten",
+        "type": "boolean",
+        "role": "button",
+        "read": false,
+        "write": true
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.viewCompact",
+      "type": "state",
+      "common": {
+        "name": "Kompaktansicht: neueste Meldungen (HTML)",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.popup",
+      "type": "state",
+      "common": {
+        "name": "Popup-Inhalt: Buttons + volle Liste (HTML, für die Dialog-View)",
+        "type": "string",
+        "role": "html",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.ack",
+      "type": "state",
+      "common": {
+        "name": "Meldung quittieren (Meldungs-ID schreiben)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": true,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.ackAll",
+      "type": "state",
+      "common": {
+        "name": "Alle quittieren",
+        "type": "boolean",
+        "role": "button",
+        "read": false,
+        "write": true
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.clearHistory",
+      "type": "state",
+      "common": {
+        "name": "Historie löschen",
+        "type": "boolean",
+        "role": "button",
+        "read": false,
+        "write": true
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.filterClass",
+      "type": "state",
+      "common": {
+        "name": "Historie-Filter: Klasse (ID, leer = alle)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": true,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.filterRoom",
+      "type": "state",
+      "common": {
+        "name": "Historie-Filter: Raum (leer = alle)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": true,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.filterPeriod",
+      "type": "state",
+      "common": {
+        "name": "Historie-Filter: Zeitraum (all, today, 7, 30)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": true,
+        "def": "all"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Info"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.pointsHash",
+      "type": "state",
+      "common": {
+        "name": "Stand der Übersichtstabelle (intern)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.pointsApplied",
+      "type": "state",
+      "common": {
+        "name": "Aus der Tabelle übernommene Datenpunkte (intern)",
+        "type": "string",
+        "role": "json",
+        "read": true,
+        "write": false,
+        "def": "[]"
+      },
+      "native": {}
+    }
   ]
 }
