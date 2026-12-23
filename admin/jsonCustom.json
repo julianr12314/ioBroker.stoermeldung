@@ -3,7 +3,7 @@
   "i18n": false,
   "items": {
     "enabled": { "type": "checkbox", "label": "Als Störmeldung überwachen", "default": false, "xs": 12, "sm": 6 },
-    "text": { "type": "text", "label": "Meldetext (leer = Name des Datenpunkts)", "default": "", "hidden": "!data.enabled", "xs": 12, "sm": 6 },
+    "text": { "type": "text", "label": "Meldetext (leer = Name des Datenpunkts; Werte einfügen mit {0_userdata.0.Fuellstand} oder {…:1} für 1 Nachkommastelle)", "default": "", "hidden": "!data.enabled", "xs": 12, "sm": 6 },
     "class": { "type": "selectSendTo", "label": "Meldeklasse", "command": "getClasses", "hidden": "!data.enabled", "xs": 12, "sm": 6, "newLine": true },
     "condition": {
       "type": "select", "label": "Bedingung (Meldung kommt, wenn …)", "default": "true",

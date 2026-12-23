@@ -10,6 +10,8 @@ class Stoermeldung extends utils.Adapter {
         this.watched = {}; // oid -> Konfiguration
         this.timers = {}; // oid -> Verzögerungs-Timer
         this.meta = {}; // oid -> { name, room, func }
+        this.values = {}; // oid -> letzter Wert (für Platzhalter im Meldetext)
+        this.refSubscribed = {};
         this.saveTimer = null;
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -128,6 +130,42 @@ class Stoermeldung extends utils.Adapter {
             room: await find('enum.rooms'),
             func: await find('enum.functions'),
         };
+        await this.loadRefs(oid);
+    }
+
+    // Platzhalter im Meldetext: {datenpunkt.id} oder {datenpunkt.id:2} (2 Nachkommastellen)
+    refs(text) {
+        const out = [];
+        String(text || '').replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, oid) => out.push(oid));
+        return out;
+    }
+
+    formatValue(v, decimals) {
+        if (v === undefined || v === null) {
+            return '?';
+        }
+        if (typeof v === 'number') {
+            const t = decimals === undefined ? String(Math.round(v * 1e6) / 1e6) : v.toFixed(Number(decimals));
+            return t.replace('.', ',');
+        }
+        return String(v);
+    }
+
+    fillText(text) {
+        return String(text).replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, oid, dec) =>
+            this.formatValue(this.values[oid], dec),
+        );
+    }
+
+    async loadRefs(oid) {
+        for (const ref of this.refs(this.watched[oid] && this.watched[oid].text)) {
+            if (!this.refSubscribed[ref]) {
+                this.refSubscribed[ref] = true;
+                this.subscribeForeignStates(ref);
+            }
+            const st = await this.getForeignStateAsync(ref);
+            this.values[ref] = st ? st.val : undefined;
+        }
     }
 
     applyCustom(oid, cfg) {
@@ -204,6 +242,9 @@ class Stoermeldung extends utils.Adapter {
                 this.publish();
             }
             return;
+        }
+        if (this.refSubscribed[id] || this.watched[id]) {
+            this.values[id] = state.val;
         }
         if (this.watched[id]) {
             this.evaluate(id, state.val, false);
@@ -294,7 +335,8 @@ class Stoermeldung extends utils.Adapter {
         this.records.unshift({
             id: `${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
             oid,
-            text: (cfg.text && String(cfg.text).trim()) || meta.name || oid,
+            // Platzhalterwerte werden beim Auslösen festgehalten
+            text: cfg.text && String(cfg.text).trim() ? this.fillText(String(cfg.text).trim()) : meta.name || oid,
             room: meta.room || '',
             func: meta.func || '',
             cls: cls.id,
