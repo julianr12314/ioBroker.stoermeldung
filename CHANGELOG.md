@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.3.2 – 2026-12-23
+- Behoben: Admin-Seite „Störmeldungen" meldete bei Bestandsinstallationen weiter 404 (alter Link `tab.html` im Instanzobjekt).
+  `adminTab.link` ist jetzt ausdrücklich `adapter/stoermeldung/tab.html`, und der Adapter korrigiert beim Start einen falschen Link im eigenen Instanzobjekt selbst.
+
 ## 0.3.1 – 2026-12-23
 - Behoben: Die Admin-Seite „Störmeldungen" meldete 404 (Datei /tab.html nicht gefunden). Admin nimmt `adminTab.link` wörtlich als Pfad ab Admin-Wurzel;
   `link` entfällt jetzt, damit gilt der Standardpfad `adapter/stoermeldung/tab.html`.

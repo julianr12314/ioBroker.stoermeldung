@@ -26,6 +26,7 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async onReady() {
+        await this.fixAdminTab();
         await this.setObjectNotExistsAsync('data', {
             type: 'meta',
             common: { name: 'Daten (Historie)', type: 'meta.user' },
@@ -111,6 +112,24 @@ class Stoermeldung extends utils.Adapter {
             this.log.warn(`Historie konnte nicht in Datei gespeichert werden: ${e.message}`);
         }
         this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
+    }
+
+    // Admin nimmt adminTab.link wörtlich als Pfad ab der Admin-Wurzel. Ein Rest aus einer älteren Version
+    // ("tab.html") führt zum 404 – hier wird er im eigenen Instanzobjekt korrigiert (einmalig, startet die Instanz neu).
+    async fixAdminTab() {
+        const id = `system.adapter.${this.namespace}`;
+        const want = `adapter/${this.name}/tab.html`;
+        try {
+            const obj = await this.getForeignObjectAsync(id);
+            const tab = obj && obj.common && obj.common.adminTab;
+            if (tab && tab.link !== want) {
+                this.log.info(`Admin-Seite: Link "${tab.link}" wird auf "${want}" korrigiert`);
+                tab.link = want;
+                await this.setForeignObjectAsync(id, obj);
+            }
+        } catch (e) {
+            this.log.warn(`Admin-Seite konnte nicht geprüft werden: ${e.message}`);
+        }
     }
 
     pickName(n, fallback) {
