@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Störmeldungen</title>
+<style>
+  body { font: 14px sans-serif; margin: 0; padding: 12px; background: #fff; color: #222; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .bar input[type=text], .bar select, td input[type=text], td input[type=number], td select { font: 13px sans-serif; padding: 3px; box-sizing: border-box; }
+  button { font: bold 13px sans-serif; padding: 6px 12px; cursor: pointer; }
+  button.primary { background: #1976d2; color: #fff; border: 0; border-radius: 3px; }
+  button.primary:disabled { background: #90a4ae; cursor: default; }
+  table { border-collapse: collapse; width: 100%; }
+  th { background: #37474f; color: #fff; text-align: left; padding: 5px; position: sticky; top: 0; z-index: 1; }
+  td { border-bottom: 1px solid #cfd8dc; padding: 3px 4px; vertical-align: top; }
+  tr.dirty td { background: #fff8e1; }
+  tr.removed td { background: #ffebee; text-decoration: line-through; color: #888; }
+  tr.extra td { background: #f5f7f8; }
+  td .small { color: #78909c; font-size: 11px; }
+  #msg { margin: 6px 0; min-height: 18px; }
+  .err { color: #c62828; } .ok { color: #2e7d32; }
+  #bulk { display: none; background: #e3f2fd; padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<h2 style="margin:0 0 8px">Störmeldungen – alle überwachten Datenpunkte</h2>
+<div class="bar">
+  <input type="text" id="search" placeholder="Suche (Datenpunkt, Name, Text, Raum)" size="34">
+  <select id="fClass"></select>
+  <select id="fRoom"></select>
+  <button id="reload">Neu laden</button>
+  <button id="save" class="primary" disabled>Speichern</button>
+</div>
+<div class="bar">
+  <input type="text" id="newOid" placeholder="Datenpunkt-ID hinzufügen, z. B. 0_userdata.0.Test" size="42">
+  <button id="add">Hinzufügen</button>
+</div>
+<div id="bulk" class="bar">
+  <b id="bulkCount"></b>
+  Klasse <select id="bClass"></select>
+  Telegram <select id="bTg"><option value="">–</option><option value="class">Wie Klasse</option><option value="always">Immer</option><option value="never">Nie</option></select>
+  Aktiv <select id="bEn"><option value="">–</option><option value="1">an</option><option value="0">aus</option></select>
+  Verzögerung s <input type="number" id="bDelay" min="0" style="width:60px">
+  <button id="bApply">Auf Auswahl anwenden</button>
+  <button id="bRemove">Auswahl entfernen</button>
+</div>
+<div id="msg"></div>
+<table>
+  <thead><tr>
+    <th><input type="checkbox" id="selAll"></th><th></th><th>Aktiv</th><th>Datenpunkt</th><th>Meldetext</th><th>Klasse</th>
+    <th>Bedingung</th><th>Grenzwert</th><th>Geht bei</th><th>Zeit s</th><th>Telegram</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script src="../../lib/js/socket.io.js"></script>
+<script>
+(function () {
+  var inst = (location.search.match(/(\d+)/) || [0, 0])[1];
+  var ns = 'stoermeldung.' + inst;
+  var data = { points: [], classes: [], rooms: [] };
+  var rows = []; // { oid, name, room, func, orig, cfg, isNew, removed, sel, open }
+  var COND = [['true', 'true / ≠ 0'], ['false', 'false / 0'], ['gt', '> Grenzwert'], ['lt', '< Grenzwert'],
+              ['eq', '= Grenzwert'], ['ne', '≠ Grenzwert'], ['toggle', 'Verbindung (Toggle-Bit)']];
+  var TG = [['class', 'Wie Klasse'], ['always', 'Immer'], ['never', 'Nie']];
+  var $ = function (id) { return document.getElementById(id); };
+  var socket = null;
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function msg(t, cls) { $('msg').className = cls || ''; $('msg').textContent = t || ''; }
+  function ask(cmd, payload) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('Keine Antwort vom Adapter (läuft die Instanz ' + ns + '?)')); } }, 20000);
+      socket.emit('sendTo', ns, cmd, payload || {}, function (res) {
+        if (done) { return; }
+        done = true; clearTimeout(timer);
+        if (res && res.error) { reject(new Error(res.error)); } else { resolve(res); }
+      });
+    });
+  }
+  function opts(list, cur, empty) {
+    return (empty !== undefined ? '<option value="">' + esc(empty) + '</option>' : '') + list.map(function (o) {
+      var v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o;
+      return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(l) + '</option>';
+    }).join('');
+  }
+  function clsList() { return data.classes.map(function (c) { return [c.id, c.name]; }); }
+  function isDirty(r) {
+    return r.removed ? !r.isNew : (r.isNew || JSON.stringify(r.cfg) !== JSON.stringify(r.orig));
+  }
+  function visible(r) {
+    var q = $('search').value.trim().toLowerCase();
+    if ($('fClass').value && (r.cfg.class || (data.classes[0] || {}).id) !== $('fClass').value) { return false; }
+    if ($('fRoom').value && r.room !== $('fRoom').value) { return false; }
+    if (!q) { return true; }
+    return [r.oid, r.name, r.cfg.text, r.room, r.func].join(' ').toLowerCase().indexOf(q) >= 0;
+  }
+
+  function render() {
+    var html = '';
+    rows.forEach(function (r, i) {
+      if (!visible(r)) { return; }
+      var c = r.cfg, cond = c.condition || 'true';
+      var cls = (r.removed ? 'removed' : (isDirty(r) ? 'dirty' : ''));
+      var timeVal = cond === 'toggle' ? (c.toggleTimeout === undefined ? '' : c.toggleTimeout) : (c.delay === undefined ? '' : c.delay);
+      var dis = r.removed ? ' disabled' : '';
+      html += '<tr class="' + cls + '" data-i="' + i + '">'
+        + '<td><input type="checkbox" data-f="sel"' + (r.sel ? ' checked' : '') + '></td>'
+        + '<td><button data-f="open" title="Zusatzwerte">' + (r.open ? '▾' : '▸') + '</button></td>'
+        + '<td><input type="checkbox" data-f="enabled"' + (c.enabled !== false ? ' checked' : '') + dis + '></td>'
+        + '<td><b>' + esc(r.oid) + '</b><br><span class="small">' + esc([r.name !== r.oid ? r.name : '', r.room, r.func].filter(Boolean).join(' · ')) + '</span></td>'
+        + '<td><input type="text" data-f="text" size="26" value="' + esc(c.text) + '" placeholder="(Name des Datenpunkts)"' + dis + '></td>'
+        + '<td><select data-f="class"' + dis + '>' + opts(clsList(), c.class || (data.classes[0] || {}).id) + '</select></td>'
+        + '<td><select data-f="condition"' + dis + '>' + opts(COND, cond) + '</select></td>'
+        + '<td><input type="text" data-f="limit" size="7" value="' + esc(c.limit) + '"' + (['gt', 'lt', 'eq', 'ne'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
+        + '<td><input type="text" data-f="hyst" size="6" value="' + esc(c.hyst) + '"' + (['gt', 'lt'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
+        + '<td><input type="number" data-f="time" min="0" style="width:60px" value="' + esc(timeVal) + '" title="' + (cond === 'toggle' ? 'Störung nach … s ohne Wechsel' : 'Verzögerung kommend in s') + '"' + dis + '></td>'
+        + '<td><select data-f="telegram"' + dis + '>' + opts(TG, c.telegram || 'class') + '</select></td>'
+        + '</tr>';
+      if (r.open) {
+        html += '<tr class="extra" data-i="' + i + '"><td></td><td></td><td colspan="9">'
+          + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" size="34" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + 'Einheit <input type="text" data-f="v1Unit" size="5" value="' + esc(c.v1Unit) + '"' + dis + '> '
+          + 'Stellen <input type="number" data-f="v1Dec" min="0" max="6" style="width:50px" value="' + esc(c.v1Dec) + '"' + dis + '>'
+          + '<br>Zusatzwert {2}: <input type="text" data-f="v2Oid" size="34" value="' + esc(c.v2Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + 'Einheit <input type="text" data-f="v2Unit" size="5" value="' + esc(c.v2Unit) + '"' + dis + '> '
+          + 'Stellen <input type="number" data-f="v2Dec" min="0" max="6" style="width:50px" value="' + esc(c.v2Dec) + '"' + dis + '>'
+          + '<br><span class="small">Einheit leer = Einheit des Datenpunkts. Im Meldetext mit {1} und {2} einsetzen.</span></td></tr>';
+      }
+    });
+    $('rows').innerHTML = html || '<tr><td colspan="11" style="text-align:center;color:#78909c">Keine Datenpunkte</td></tr>';
+    var n = rows.filter(isDirty).length;
+    $('save').disabled = n === 0;
+    $('save').textContent = n ? 'Speichern (' + n + ')' : 'Speichern';
+    var sel = rows.filter(function (r) { return r.sel; }).length;
+    $('bulk').style.display = sel ? 'flex' : 'none';
+    $('bulkCount').textContent = sel + ' ausgewählt:';
+  }
+
+  function setField(r, f, el) {
+    var v = el.type === 'checkbox' ? el.checked : el.value;
+    var c = r.cfg;
+    if (f === 'time') {
+      var key = (c.condition || 'true') === 'toggle' ? 'toggleTimeout' : 'delay';
+      if (v === '') { delete c[key]; } else { c[key] = Number(v); }
+      return;
+    }
+    if (f === 'enabled') { c.enabled = !!v; return; }
+    if (f === 'v1Dec' || f === 'v2Dec') { if (v === '') { delete c[f]; } else { c[f] = Number(v); } return; }
+    if (v === '' || v === undefined) { delete c[f]; } else { c[f] = v; }
+  }
+
+  $('rows').addEventListener('change', function (e) {
+    var tr = e.target.closest('tr'); var f = e.target.getAttribute('data-f');
+    if (!tr || !f) { return; }
+    var r = rows[Number(tr.getAttribute('data-i'))];
+    if (f === 'sel') { r.sel = e.target.checked; render(); return; }
+    setField(r, f, e.target);
+    render();
+  });
+  $('rows').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.getAttribute('data-f') !== 'open') { return; }
+    var r = rows[Number(b.closest('tr').getAttribute('data-i'))];
+    r.open = !r.open; render();
+  });
+  ['search', 'fClass', 'fRoom'].forEach(function (id) { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+  $('selAll').addEventListener('change', function () {
+    var on = $('selAll').checked;
+    rows.forEach(function (r) { if (visible(r)) { r.sel = on; } });
+    render();
+  });
+  $('bApply').addEventListener('click', function () {
+    rows.forEach(function (r) {
+      if (!r.sel || r.removed) { return; }
+      if ($('bClass').value) { r.cfg.class = $('bClass').value; }
+      if ($('bTg').value) { r.cfg.telegram = $('bTg').value; }
+      if ($('bEn').value) { r.cfg.enabled = $('bEn').value === '1'; }
+      if ($('bDelay').value !== '') { r.cfg[(r.cfg.condition || 'true') === 'toggle' ? 'toggleTimeout' : 'delay'] = Number($('bDelay').value); }
+    });
+    render();
+  });
+  $('bRemove').addEventListener('click', function () {
+    var sel = rows.filter(function (r) { return r.sel; });
+    if (!sel.length || !confirm(sel.length + ' Datenpunkte aus der Überwachung entfernen? (Die Datenpunkte selbst bleiben bestehen.) Wird erst mit „Speichern“ übernommen.')) { return; }
+    sel.forEach(function (r) { r.sel = false; if (r.isNew) { rows.splice(rows.indexOf(r), 1); } else { r.removed = true; } });
+    render();
+  });
+  $('add').addEventListener('click', function () {
+    var oid = $('newOid').value.trim();
+    if (!oid) { return; }
+    var ex = rows.filter(function (r) { return r.oid === oid; })[0];
+    if (ex) { ex.removed = false; msg('Datenpunkt ist schon in der Liste.', 'err'); render(); return; }
+    rows.unshift({ oid: oid, name: oid, room: '', func: '', orig: {}, cfg: { enabled: true, condition: 'true', class: (data.classes[0] || {}).id, telegram: 'class' }, isNew: true });
+    $('newOid').value = ''; msg('');
+    render();
+  });
+  $('save').addEventListener('click', function () {
+    var changes = [], removes = [];
+    rows.forEach(function (r) {
+      if (r.removed) { if (!r.isNew) { removes.push(r.oid); } return; }
+      if (isDirty(r)) { changes.push({ oid: r.oid, cfg: r.cfg }); }
+    });
+    $('save').disabled = true; msg('Speichere …');
+    ask('savePoints', { changes: changes, removes: removes }).then(function (res) {
+      if (res.errors && res.errors.length) { msg('Gespeichert: ' + res.saved + '. Fehler: ' + res.errors.join('; '), 'err'); } else { msg('Gespeichert: ' + res.saved + ' Änderungen.', 'ok'); }
+      return load(true);
+    }).catch(function (e) { msg('Fehler beim Speichern: ' + e.message, 'err'); render(); });
+  });
+  $('reload').addEventListener('click', function () {
+    if (rows.some(isDirty) && !confirm('Ungespeicherte Änderungen verwerfen?')) { return; }
+    load();
+  });
+  window.addEventListener('beforeunload', function (e) { if (rows.some(isDirty)) { e.preventDefault(); e.returnValue = ''; } });
+
+  function load(keepMsg) {
+    if (!keepMsg) { msg('Lade …'); }
+    return ask('getPoints').then(function (res) {
+      data = res;
+      rows = res.points.map(function (p) {
+        return { oid: p.oid, name: p.name, room: p.room, func: p.func, orig: JSON.parse(JSON.stringify(p.cfg)), cfg: JSON.parse(JSON.stringify(p.cfg)) };
+      });
+      $('fClass').innerHTML = opts(clsList(), $('fClass').value, 'Alle Klassen');
+      $('fRoom').innerHTML = opts(res.rooms, $('fRoom').value, 'Alle Räume');
+      $('bClass').innerHTML = opts(clsList(), '', '–');
+      if (!keepMsg) { msg(''); }
+      render();
+    }).catch(function (e) { msg('Fehler: ' + e.message, 'err'); });
+  }
+
+  if (typeof io === 'undefined') {
+    msg('Socket-Bibliothek des Admins nicht gefunden (lib/js/socket.io.js). Bitte die Tabelle in den Zahnrädern der Datenpunkte pflegen.', 'err');
+    return;
+  }
+  socket = io.connect('/', { path: location.pathname.replace(/\/adapter\/.*$/, '') + '/socket.io' });
+  socket.on('connect', function () { load(); });
+  socket.on('connect_error', function () { msg('Keine Verbindung zum Admin-Server.', 'err'); });
+})();
+</script>
+</body>
+</html>

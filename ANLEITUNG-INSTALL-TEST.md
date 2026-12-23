@@ -1,8 +1,8 @@
-# Installation und Test (Version 0.2.0)
+# Installation und Test (Version 0.3.0)
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
-2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.2.0 läuft.
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.3.0 läuft.
 3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
    Für Telegram musst du bei den Klassen den Haken „Telegram" selbst setzen.
 
@@ -19,7 +19,10 @@
 | 8 | Klasse mit Haken Telegram, Datenpunkt „Wie Klasse" | auslösen | Telegram-Nachricht nur beim Kommen, nicht beim Gehen |
 | 9 | Datenpunkt „Nie" / bei Klasse ohne Haken „Immer" | auslösen | keine bzw. doch eine Nachricht |
 | 10 | Popup → Historie | Klasse/Raum/Zeitraum wählen | Liste filtert, Klassenfarben bleiben |
-| 11 | Reiter „Datenpunkte (Übersicht)" | „Aus Zahnrädern einlesen", Text ändern, Speichern | Zahnrad des Datenpunkts zeigt den neuen Text; Zeile löschen schaltet ihn ab |
+| 11 | Menüpunkt „Störmeldungen" im Admin (links) | Seite öffnen, Text einer Zeile ändern, Speichern | Zeile erscheint gelb, nach Speichern steht der Text im Zahnrad des Datenpunkts |
+| 11b | gleiche Seite | mehrere Zeilen markieren, Klasse setzen, „Auf Auswahl anwenden", Speichern; Filter Klasse/Raum und Suche; Datenpunkt per ID hinzufügen; Zeile entfernen | alle Änderungen kommen an, entfernte Datenpunkte werden nicht mehr überwacht |
 | 12 | Adapter neu starten / aktualisieren | – | offene Meldungen und Historie sind noch da |
 
 Fehlt Telegram: im Log nach „Telegram konnte nicht gesendet werden" suchen und die Telegram-Instanz in den Einstellungen prüfen.
+
+Lädt die Seite „Störmeldungen" nicht (Meldung „Keine Antwort vom Adapter" oder Socket-Fehler): prüfen, ob die Instanz `stoermeldung.0` läuft und Admin-Seite mit Strg+F5 neu laden. Bis dahin lassen sich alle Einstellungen weiter im Zahnrad pflegen.

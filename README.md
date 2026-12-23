@@ -29,10 +29,12 @@ Nachricht nur beim **Kommen**, rund um die Uhr. Pro Klasse Haken „Telegram"; j
 ### Historie filtern
 Im Popup über der Historie: Klasse, Raum und Zeitraum (Alle, Heute, 7 Tage, 30 Tage). Auch als Datenpunkte `alarms.filterClass`, `alarms.filterRoom`, `alarms.filterPeriod`.
 
-### Übersichtstabelle
-Reiter „Datenpunkte (Übersicht)": **Aus Zahnrädern einlesen**, ändern (Zeilen hinzufügen/löschen, Suche in den Spalten), **Speichern**. Beim Speichern/Neustart
-werden geänderte Tabellen in die Zahnrad-Einstellungen übernommen; in der Tabelle gelöschte Zeilen werden dort abgeschaltet. Danach gilt wieder, was zuletzt geändert wurde
-(Zahnrad oder Tabelle): vor dem Bearbeiten in der Tabelle immer erst „Aus Zahnrädern einlesen".
+### Admin-Seite „Störmeldungen"
+Eigener Menüpunkt im Admin (links): alle überwachten Datenpunkte in einer Tabelle, mit Name, Raum und Funktion. Direkt änderbar: Aktiv, Meldetext, Klasse,
+Bedingung, Grenzwert, „Geht bei", Zeit (Verzögerung bzw. Toggle-Timeout), Telegram; die Zusatzwerte {1}/{2} mit Einheit und Stellen klappen mit ▸ auf.
+Oben Suche und Filter nach Klasse und Raum. **Mehrere Zeilen** markieren und gemeinsam Klasse, Telegram, Aktiv oder Verzögerung setzen oder entfernen.
+**Datenpunkt hinzufügen** über die ID. **Speichern** übernimmt alle Änderungen auf einmal in die Zahnrad-Einstellungen der Datenpunkte (gelb = geändert, rot = wird entfernt).
+Zahnrad und Admin-Seite zeigen immer dasselbe, es gibt nur eine Konfiguration.
 
 ## Status
 Kommend → Kommend, quittiert → Gegangen → (Gegangen, quittiert = nur noch in der Historie).

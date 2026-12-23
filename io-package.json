@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "news": {
+      "0.3.0": {
+        "en": "own admin page for all alarm points",
+        "de": "Eigene Admin-Seite \"Störmeldungen\" für alle Datenpunkte"
+      },
       "0.2.0": {
         "en": "additional values, hysteresis, toggle-bit supervision, telegram, history filters, overview table",
         "de": "Zusatzwerte, Hysterese, Verbindungsüberwachung (Toggle-Bit), Telegram, Historienfilter, Übersichtstabelle"
@@ -91,7 +95,16 @@
         "admin": ">=6.0.0"
       }
     ],
-    "messagebox": true
+    "messagebox": true,
+    "adminTab": {
+      "name": {
+        "en": "Alarms",
+        "de": "Störmeldungen"
+      },
+      "link": "tab.html",
+      "singleton": true,
+      "order": 120
+    }
   },
   "native": {
     "maxHistory": 1000,
@@ -112,8 +125,7 @@
         "telegram": false
       }
     ],
-    "telegramInstance": "telegram.0",
-    "points": []
+    "telegramInstance": "telegram.0"
   },
   "objects": [],
   "instanceObjects": [
@@ -388,40 +400,6 @@
         "read": true,
         "write": true,
         "def": "all"
-      },
-      "native": {}
-    },
-    {
-      "_id": "info",
-      "type": "channel",
-      "common": {
-        "name": "Info"
-      },
-      "native": {}
-    },
-    {
-      "_id": "info.pointsHash",
-      "type": "state",
-      "common": {
-        "name": "Stand der Übersichtstabelle (intern)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false,
-        "def": ""
-      },
-      "native": {}
-    },
-    {
-      "_id": "info.pointsApplied",
-      "type": "state",
-      "common": {
-        "name": "Aus der Tabelle übernommene Datenpunkte (intern)",
-        "type": "string",
-        "role": "json",
-        "read": true,
-        "write": false,
-        "def": "[]"
       },
       "native": {}
     }

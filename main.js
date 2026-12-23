@@ -32,7 +32,6 @@ class Stoermeldung extends utils.Adapter {
             native: {},
         });
         this.records = await this.loadRecords();
-        await this.applyPoints();
 
         // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
         const view = await this.getObjectViewAsync('system', 'custom', {});
@@ -486,6 +485,73 @@ class Stoermeldung extends utils.Adapter {
         }
     }
 
+    // ---- Admin-Seite "Störmeldungen" (admin/tab.html) ----
+
+    async enumMembers(prefix) {
+        const res = await this.getObjectViewAsync('system', 'enum', { startkey: `${prefix}.`, endkey: `${prefix}.\u9999` });
+        return ((res && res.rows) || []).map(row => ({
+            name: this.pickName(row.value && row.value.common && row.value.common.name, row.id.split('.').pop()),
+            members: (row.value && row.value.common && row.value.common.members) || [],
+        }));
+    }
+
+    // Alle überwachten Datenpunkte mit Name, Raum, Funktion und Zahnrad-Konfiguration
+    async getPoints() {
+        const view = await this.getObjectViewAsync('system', 'custom', {});
+        const rooms = await this.enumMembers('enum.rooms');
+        const funcs = await this.enumMembers('enum.functions');
+        const where = (list, oid) =>
+            list.filter(e => e.members.some(m => oid === m || oid.startsWith(`${m}.`))).map(e => e.name).join(', ');
+        const points = [];
+        for (const row of (view && view.rows) || []) {
+            const cfg = row.value && row.value[this.namespace];
+            if (!cfg) {
+                continue;
+            }
+            const obj = await this.getForeignObjectAsync(row.id);
+            points.push({
+                oid: row.id,
+                name: this.pickName(obj && obj.common && obj.common.name, row.id),
+                room: where(rooms, row.id),
+                func: where(funcs, row.id),
+                cfg,
+            });
+        }
+        points.sort((x, y) => x.oid.localeCompare(y.oid));
+        return {
+            points,
+            classes: this.config.classes || [],
+            rooms: rooms.map(r => r.name),
+            telegramInstance: this.config.telegramInstance || 'telegram.0',
+        };
+    }
+
+    // Änderungen der Admin-Seite in die Zahnrad-Konfiguration der Datenpunkte schreiben
+    async savePoints(data) {
+        const errors = [];
+        let saved = 0;
+        for (const ch of (data && data.changes) || []) {
+            const obj = await this.getForeignObjectAsync(ch.oid);
+            if (!obj) {
+                errors.push(`${ch.oid}: Datenpunkt existiert nicht`);
+                continue;
+            }
+            obj.common.custom = obj.common.custom || {};
+            obj.common.custom[this.namespace] = this.rowToCfg(ch.cfg || {});
+            await this.setForeignObjectAsync(ch.oid, obj);
+            saved++;
+        }
+        for (const oid of (data && data.removes) || []) {
+            const obj = await this.getForeignObjectAsync(oid);
+            if (obj && obj.common.custom && obj.common.custom[this.namespace]) {
+                delete obj.common.custom[this.namespace];
+                await this.setForeignObjectAsync(oid, obj);
+                saved++;
+            }
+        }
+        return { saved, errors };
+    }
+
     rowToCfg(row) {
         const cfg = {};
         for (const k of ['enabled', 'text', 'class', 'condition', 'limit', 'hyst', 'delay', 'toggleTimeout', 'telegram',
@@ -496,58 +562,6 @@ class Stoermeldung extends utils.Adapter {
         }
         cfg.enabled = row.enabled !== false;
         return cfg;
-    }
-
-    // Übersichtstabelle (Instanz-Einstellungen) in die Zahnrad-Konfiguration der Datenpunkte schreiben –
-    // nur wenn sich die Tabelle seit dem letzten Mal geändert hat. Gelöscht werden nur Zeilen, die vorher aus der Tabelle kamen.
-    async applyPoints() {
-        const points = (this.config.points || []).filter(p => p && p.oid);
-        const hash = JSON.stringify(points);
-        const prev = await this.getStateAsync('info.pointsHash');
-        if (prev && prev.val === hash) {
-            return;
-        }
-        let applied = [];
-        try {
-            applied = JSON.parse(((await this.getStateAsync('info.pointsApplied')) || {}).val || '[]');
-        } catch {
-            applied = [];
-        }
-        for (const row of points) {
-            const obj = await this.getForeignObjectAsync(row.oid);
-            if (!obj) {
-                this.log.warn(`Datenpunkt ${row.oid} existiert nicht und wird übersprungen`);
-                continue;
-            }
-            obj.common.custom = obj.common.custom || {};
-            obj.common.custom[this.namespace] = this.rowToCfg(row);
-            await this.setForeignObjectAsync(row.oid, obj);
-        }
-        const keep = new Set(points.map(p => p.oid));
-        for (const oid of applied.filter(o => !keep.has(o))) {
-            const obj = await this.getForeignObjectAsync(oid);
-            if (obj && obj.common.custom && obj.common.custom[this.namespace]) {
-                delete obj.common.custom[this.namespace];
-                await this.setForeignObjectAsync(oid, obj);
-            }
-        }
-        await this.setStateAsync('info.pointsApplied', { val: JSON.stringify([...keep]), ack: true });
-        await this.setStateAsync('info.pointsHash', { val: hash, ack: true });
-        this.log.info(`${points.length} Datenpunkte aus der Übersichtstabelle übernommen`);
-    }
-
-    // Button "Aus Zahnrädern einlesen": aktuelle Custom-Konfigurationen als Tabellenzeilen
-    async loadPoints() {
-        const view = await this.getObjectViewAsync('system', 'custom', {});
-        const points = [];
-        for (const row of (view && view.rows) || []) {
-            const cfg = row.value && row.value[this.namespace];
-            if (cfg) {
-                points.push({ oid: row.id, ...cfg });
-            }
-        }
-        points.sort((a, b) => a.oid.localeCompare(b.oid));
-        return points;
     }
 
     isDone(r) {
@@ -627,9 +641,14 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async onMessage(obj) {
-        if (obj && obj.command === 'loadPoints') {
-            const points = await this.loadPoints();
-            this.sendTo(obj.from, obj.command, { native: { points }, saveConfig: true, result: `${points.length} Datenpunkte eingelesen` }, obj.callback);
+        if (obj && (obj.command === 'getPoints' || obj.command === 'savePoints')) {
+            let res;
+            try {
+                res = obj.command === 'getPoints' ? await this.getPoints() : await this.savePoints(obj.message);
+            } catch (e) {
+                res = { error: e.message };
+            }
+            this.sendTo(obj.from, obj.command, res, obj.callback);
             return;
         }
         if (obj && obj.command === 'getClasses') {
