@@ -4,22 +4,29 @@
 <meta charset="utf-8">
 <title>Störmeldungen</title>
 <style>
-  body { font: 14px sans-serif; margin: 0; padding: 12px; background: #fff; color: #222; }
+  :root { --bg:#fff; --fg:#222; --muted:#78909c; --th:#37474f; --line:#cfd8dc; --dirty:#fff8e1; --removed:#ffebee;
+          --extra:#f5f7f8; --input:#fff; --inputb:#b0bec5; --btn:#eceff1; --bulk:#e3f2fd; --ok:#2e7d32; --err:#c62828; }
+  body.dark { --bg:#121a26; --fg:#e6edf3; --muted:#8fa3b0; --th:#2a3b4d; --line:#2c3a4a; --dirty:#3b3413; --removed:#3f1d22;
+              --extra:#18222f; --input:#1c2735; --inputb:#3a4b5e; --btn:#27384a; --bulk:#173452; --ok:#66bb6a; --err:#ef5350; color-scheme: dark; }
+  body { font: 14px sans-serif; margin: 0; padding: 12px; background: var(--bg); color: var(--fg); }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .bar input[type=text], .bar select, td input[type=text], td input[type=number], td select { font: 13px sans-serif; padding: 3px; box-sizing: border-box; }
-  button { font: bold 13px sans-serif; padding: 6px 12px; cursor: pointer; }
-  button.primary { background: #1976d2; color: #fff; border: 0; border-radius: 3px; }
-  button.primary:disabled { background: #90a4ae; cursor: default; }
-  table { border-collapse: collapse; width: 100%; }
-  th { background: #37474f; color: #fff; text-align: left; padding: 5px; position: sticky; top: 0; z-index: 1; }
-  td { border-bottom: 1px solid #cfd8dc; padding: 3px 4px; vertical-align: top; }
-  tr.dirty td { background: #fff8e1; }
-  tr.removed td { background: #ffebee; text-decoration: line-through; color: #888; }
-  tr.extra td { background: #f5f7f8; }
-  td .small { color: #78909c; font-size: 11px; }
+  input[type=text], input[type=number], select { font: 13px sans-serif; padding: 3px; box-sizing: border-box; background: var(--input); color: var(--fg); border: 1px solid var(--inputb); border-radius: 3px; }
+  button { font: bold 13px sans-serif; padding: 6px 12px; cursor: pointer; background: var(--btn); color: var(--fg); border: 1px solid var(--inputb); border-radius: 3px; }
+  button.primary { background: #1976d2; color: #fff; border: 0; }
+  button.primary:disabled { background: #607d8b; opacity: .6; cursor: default; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  th { background: var(--th); color: #fff; text-align: left; padding: 5px; position: sticky; top: 0; z-index: 1; overflow: hidden; }
+  td { border-bottom: 1px solid var(--line); padding: 3px 4px; vertical-align: top; }
+  td input[type=text], td input[type=number], td select { width: 100%; min-width: 0; }
+  td.oid { word-break: break-all; }
+  tr.dirty td { background: var(--dirty); }
+  tr.removed td { background: var(--removed); text-decoration: line-through; color: var(--muted); }
+  tr.extra td { background: var(--extra); }
+  .small { color: var(--muted); font-size: 11px; }
   #msg { margin: 6px 0; min-height: 18px; }
-  .err { color: #c62828; } .ok { color: #2e7d32; }
-  #bulk { display: none; background: #e3f2fd; padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+  .err { color: var(--err); } .ok { color: var(--ok); }
+  #bulk { display: none; background: var(--bulk); padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+  .x input[type=text] { width: 230px; } .x input[type=number] { width: 60px; } .x input.u { width: 70px; }
 </style>
 </head>
 <body>
@@ -46,6 +53,7 @@
 </div>
 <div id="msg"></div>
 <table>
+  <colgroup><col style="width:28px"><col style="width:36px"><col style="width:46px"><col style="width:20%"><col style="width:20%"><col style="width:9%"><col style="width:12%"><col style="width:8%"><col style="width:7%"><col style="width:6%"><col style="width:9%"></colgroup>
   <thead><tr>
     <th><input type="checkbox" id="selAll"></th><th></th><th>Aktiv</th><th>Datenpunkt</th><th>Meldetext</th><th>Klasse</th>
     <th>Bedingung</th><th>Grenzwert</th><th>Geht bei</th><th>Zeit s</th><th>Telegram</th>
@@ -56,12 +64,16 @@
 <script src="../../lib/js/socket.io.js"></script>
 <script>
 (function () {
+  // Design des Admins: Parameter "react=dark|light"; ohne Parameter das Farbschema des Browsers
+  var themeParam = (location.search.match(/[?&]react=(\w+)/) || [])[1];
+  var dark = themeParam ? themeParam === 'dark' : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.body.className = dark ? 'dark' : '';
   var inst = (location.search.match(/(\d+)/) || [0, 0])[1];
   var ns = 'stoermeldung.' + inst;
   var data = { points: [], classes: [], rooms: [] };
   var rows = []; // { oid, name, room, func, orig, cfg, isNew, removed, sel, open }
-  var COND = [['true', 'true / ≠ 0'], ['false', 'false / 0'], ['gt', '> Grenzwert'], ['lt', '< Grenzwert'],
-              ['eq', '= Grenzwert'], ['ne', '≠ Grenzwert'], ['toggle', 'Verbindung (Toggle-Bit)']];
+  var COND = [['true', 'true / ≠0'], ['false', 'false / 0'], ['gt', '> Grenzwert'], ['lt', '< Grenzwert'],
+              ['eq', '= Grenzwert'], ['ne', '≠ Grenzwert'], ['toggle', 'Toggle-Bit']];
   var TG = [['class', 'Wie Klasse'], ['always', 'Immer'], ['never', 'Nie']];
   var $ = function (id) { return document.getElementById(id); };
   var socket = null;
@@ -113,23 +125,23 @@
         + '<td><input type="checkbox" data-f="sel"' + (r.sel ? ' checked' : '') + '></td>'
         + '<td><button data-f="open" title="Zusatzwerte">' + (r.open ? '▾' : '▸') + '</button></td>'
         + '<td><input type="checkbox" data-f="enabled"' + (c.enabled !== false ? ' checked' : '') + dis + '></td>'
-        + '<td><b>' + esc(r.oid) + '</b><br><span class="small">' + esc([r.name !== r.oid ? r.name : '', r.room, r.func].filter(Boolean).join(' · ')) + '</span></td>'
-        + '<td><input type="text" data-f="text" size="26" value="' + esc(c.text) + '" placeholder="(Name des Datenpunkts)"' + dis + '></td>'
+        + '<td class="oid"><b>' + esc(r.oid) + '</b><br><span class="small">' + esc([r.name !== r.oid ? r.name : '', r.room, r.func].filter(Boolean).join(' · ')) + '</span></td>'
+        + '<td><input type="text" data-f="text" value="' + esc(c.text) + '" placeholder="(Name des Datenpunkts)"' + dis + '></td>'
         + '<td><select data-f="class"' + dis + '>' + opts(clsList(), c.class || (data.classes[0] || {}).id) + '</select></td>'
         + '<td><select data-f="condition"' + dis + '>' + opts(COND, cond) + '</select></td>'
-        + '<td><input type="text" data-f="limit" size="7" value="' + esc(c.limit) + '"' + (['gt', 'lt', 'eq', 'ne'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
-        + '<td><input type="text" data-f="hyst" size="6" value="' + esc(c.hyst) + '"' + (['gt', 'lt'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
-        + '<td><input type="number" data-f="time" min="0" style="width:60px" value="' + esc(timeVal) + '" title="' + (cond === 'toggle' ? 'Störung nach … s ohne Wechsel' : 'Verzögerung kommend in s') + '"' + dis + '></td>'
+        + '<td><input type="text" data-f="limit" value="' + esc(c.limit) + '"' + (['gt', 'lt', 'eq', 'ne'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
+        + '<td><input type="text" data-f="hyst" value="' + esc(c.hyst) + '"' + (['gt', 'lt'].indexOf(cond) < 0 ? ' disabled' : '') + dis + '></td>'
+        + '<td><input type="number" data-f="time" min="0" value="' + esc(timeVal) + '" title="' + (cond === 'toggle' ? 'Störung nach … s ohne Wechsel' : 'Verzögerung kommend in s') + '"' + dis + '></td>'
         + '<td><select data-f="telegram"' + dis + '>' + opts(TG, c.telegram || 'class') + '</select></td>'
         + '</tr>';
       if (r.open) {
-        html += '<tr class="extra" data-i="' + i + '"><td></td><td></td><td colspan="9">'
-          + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" size="34" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
-          + 'Einheit <input type="text" data-f="v1Unit" size="5" value="' + esc(c.v1Unit) + '"' + dis + '> '
-          + 'Stellen <input type="number" data-f="v1Dec" min="0" max="6" style="width:50px" value="' + esc(c.v1Dec) + '"' + dis + '>'
-          + '<br>Zusatzwert {2}: <input type="text" data-f="v2Oid" size="34" value="' + esc(c.v2Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
-          + 'Einheit <input type="text" data-f="v2Unit" size="5" value="' + esc(c.v2Unit) + '"' + dis + '> '
-          + 'Stellen <input type="number" data-f="v2Dec" min="0" max="6" style="width:50px" value="' + esc(c.v2Dec) + '"' + dis + '>'
+        html += '<tr class="extra x" data-i="' + i + '"><td></td><td></td><td colspan="9">'
+          + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + 'Einheit <input type="text" class="u" data-f="v1Unit" value="' + esc(c.v1Unit) + '"' + dis + '> '
+          + 'Stellen <input type="number" data-f="v1Dec" min="0" max="6" value="' + esc(c.v1Dec) + '"' + dis + '>'
+          + '<br>Zusatzwert {2}: <input type="text" data-f="v2Oid" value="' + esc(c.v2Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + 'Einheit <input type="text" class="u" data-f="v2Unit" value="' + esc(c.v2Unit) + '"' + dis + '> '
+          + 'Stellen <input type="number" data-f="v2Dec" min="0" max="6" value="' + esc(c.v2Dec) + '"' + dis + '>'
           + '<br><span class="small">Einheit leer = Einheit des Datenpunkts. Im Meldetext mit {1} und {2} einsetzen.</span></td></tr>';
       }
     });

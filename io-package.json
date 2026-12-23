@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "news": {
+      "0.3.3": {
+        "en": "admin page follows the admin theme, narrower columns",
+        "de": "Admin-Seite folgt dem Admin-Design, schmalere Spalten"
+      },
       "0.3.2": {
         "en": "admin tab: explicit link, self-repair of the instance object",
         "de": "Admin-Seite: expliziter Link, Selbstreparatur des Instanzobjekts"

@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.3.3 – 2026-12-23
+- Geändert: Die Admin-Seite „Störmeldungen" übernimmt das Design des Admins (dunkel oder hell, aus dem Parameter `react`; ohne Parameter das Farbschema des Browsers).
+- Geändert: Spalten schmaler (feste Spaltenbreiten, Eingabefelder füllen die Zelle), die Tabelle passt jetzt in die Breite.
+
 ## 0.3.2 – 2026-12-23
 - Behoben: Admin-Seite „Störmeldungen" meldete bei Bestandsinstallationen weiter 404 (alter Link `tab.html` im Instanzobjekt).
   `adminTab.link` ist jetzt ausdrücklich `adapter/stoermeldung/tab.html`, und der Adapter korrigiert beim Start einen falschen Link im eigenen Instanzobjekt selbst.
