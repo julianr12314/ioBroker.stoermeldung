@@ -1,0 +1,48 @@
+# Changelog
+
+Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
+
+## 0.3.0 – 2026-12-23
+- Neu: eigene Admin-Seite „Störmeldungen" (Menüpunkt links) mit allen überwachten Datenpunkten in einer Tabelle:
+  Suche, Filter nach Klasse und Raum, mehrere Zeilen gemeinsam ändern oder entfernen, Datenpunkte hinzufügen, Zusatzwerte zum Aufklappen, ein Speichern-Knopf.
+- Geändert: der Reiter „Datenpunkte (Übersicht)" aus 0.2.0 entfällt, die neue Seite ersetzt ihn.
+
+## 0.2.0 – 2026-12-23
+- Neu: zwei Zusatzwerte `{1}` und `{2}` im Meldetext (Datenpunkt, Einheit, Nachkommastellen), beim Auslösen festgehalten; Texte aus `common.states`.
+- Neu: Wert beim Gehen in der Historie (Spalte „Werte").
+- Neu: Hysterese „Geht bei" für Bedingungen > und <.
+- Neu: Bedingung „Verbindung (Toggle-Bit)" mit einstellbarer Zeit (Standard 10 s).
+- Neu: Telegram-Nachricht beim Kommen, Haken je Klasse, je Datenpunkt „Wie Klasse" / „Immer" / „Nie", Instanz einstellbar.
+- Neu: Historienfilter nach Klasse, Raum und Zeitraum.
+
+## 0.1.9 – 2026-12-23
+- Neu: Platzhalter `{datenpunkt.id}` im Meldetext (Wert wird beim Auslösen festgehalten).
+
+## 0.1.8 – 2026-12-22
+- Geändert: Popup als eigene VIS-View (Dialog) statt Widget mit Sichtbarkeitsbedingung; Anleitung `ANLEITUNG-VIS1.md`.
+
+## 0.1.7 – 2026-12-21
+- Neu: Kompaktansicht (neueste Meldungen, Anzahl einstellbar) und Popup mit voller Liste.
+
+## 0.1.6 – 2026-12-20
+- Neu: leerer Meldetext = Name des Datenpunkts; Spalten Raum und Funktion aus den Aufzählungen.
+- Geändert: Historie behält die Klassenfarben.
+
+## 0.1.5 – 2026-12-20
+- Behoben: fehlendes Adapter-Icon.
+
+## 0.1.4 – 2026-12-20
+- Neu: Umschalter Aktuell/Historie (Datenpunkte `alarms.view`, `alarms.viewButton`, `alarms.showHistory`).
+
+## 0.1.3 – 2026-12-20
+- Behoben: Historien-Datei konnte nicht gespeichert werden (meta-Objekt `data` fehlte).
+
+## 0.1.2 – 2026-12-20
+- Behoben: ungültige jsonConfig (`i18n` fehlte); Repo-Name auf `ioBroker.stoermeldung` angepasst.
+
+## 0.1.1 – 2026-12-20
+- Neu: Historie als Datei mit Formatversion, Sicherungskopie und Migration.
+
+## 0.1.0 – 2026-12-20
+- Erste Version: Meldungen mit Kommend/Gegangen/Quittiert, frei konfigurierbare Klassen, Konfiguration pro Datenpunkt im Zahnrad,
+  Bedingungen (true/false, >, <, =, ≠) mit Verzögerung, Historie, VIS-1-Meldeliste.

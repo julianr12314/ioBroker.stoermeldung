@@ -52,3 +52,6 @@ Instanz-Einstellungen und Datenpunkt-Konfiguration bleiben bei Updates erhalten.
 (`history.json`, mit Formatversion und Sicherungskopie `history.bak.json`) im Adapter-Dateispeicher gesichert und
 zusätzlich im Datenpunkt `alarms.history`. Beim Start wird in dieser Reihenfolge gelesen: Datei → Sicherung → Datenpunkt.
 Ältere Formate werden automatisch migriert.
+
+## Changelog
+Siehe [CHANGELOG.md](CHANGELOG.md).
