@@ -1,4 +1,4 @@
-# Installation und Test (Version 0.3.0)
+# Installation und Test (ab Version 0.4.0)
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
@@ -21,6 +21,8 @@
 | 10 | Popup → Historie | Klasse/Raum/Zeitraum wählen | Liste filtert, Klassenfarben bleiben |
 | 11 | Menüpunkt „Störmeldungen" im Admin (links) | Seite öffnen, Text einer Zeile ändern, Speichern | Zeile erscheint gelb, nach Speichern steht der Text im Zahnrad des Datenpunkts |
 | 11b | gleiche Seite | mehrere Zeilen markieren, Klasse setzen, „Auf Auswahl anwenden", Speichern; Filter Klasse/Raum und Suche; Datenpunkt per ID hinzufügen; Zeile entfernen | alle Änderungen kommen an, entfernte Datenpunkte werden nicht mehr überwacht |
+| 12a | Admin-Seite „Störmeldungen" → „Auswählen …" | Ordner aufklappen, suchen, mehrere anhaken, Übernehmen; bei den Zusatzwerten „…" | Zeilen erscheinen gelb, schon überwachte sind grau markiert; Wert landet im Feld |
+| 12b | Instanz-Einstellungen → Meldeklassen → Telegram-Empfänger | eine Person und eine Gruppe wählen, Störung auslösen | Nachricht kommt nur bei den Gewählten an; ohne Auswahl bei allen |
 | 12 | Adapter neu starten / aktualisieren | – | offene Meldungen und Historie sind noch da |
 
 Fehlt Telegram: im Log nach „Telegram konnte nicht gesendet werden" suchen und die Telegram-Instanz in den Einstellungen prüfen.

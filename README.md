@@ -24,7 +24,7 @@ Im Zahnrad bzw. der Tabelle bis zu zwei Datenpunkte wählen (mit Einheit und Nac
 (Die Schreibweise `{datenpunkt.id}` aus 0.1.9 funktioniert weiter.)
 
 ### Telegram
-Nachricht nur beim **Kommen**, rund um die Uhr. Pro Klasse Haken „Telegram"; je Datenpunkt „Wie Klasse" (Standard), „Immer" oder „Nie".
+Nachricht nur beim **Kommen**, rund um die Uhr. Pro Klasse Haken „Telegram" und optional **Empfänger** (Personen und Gruppen aus den bekannten Chats deiner Telegram-Instanz, mehrere möglich; leer = alle). Eine Gruppe erscheint dort, sobald der Bot in der Gruppe eine Nachricht erhalten hat (Bot einladen, in der Gruppe mit `/` etwas schreiben). Je Datenpunkt „Wie Klasse" (Standard), „Immer" oder „Nie".
 
 ### Historie filtern
 Im Popup über der Historie: Klasse, Raum und Zeitraum (Alle, Heute, 7 Tage, 30 Tage). Auch als Datenpunkte `alarms.filterClass`, `alarms.filterRoom`, `alarms.filterPeriod`.
@@ -33,7 +33,7 @@ Im Popup über der Historie: Klasse, Raum und Zeitraum (Alle, Heute, 7 Tage, 30 
 Eigener Menüpunkt im Admin (links): alle überwachten Datenpunkte in einer Tabelle, mit Name, Raum und Funktion. Direkt änderbar: Aktiv, Meldetext, Klasse,
 Bedingung, Grenzwert, „Geht bei", Zeit (Verzögerung bzw. Toggle-Timeout), Telegram; die Zusatzwerte {1}/{2} mit Einheit und Stellen klappen mit ▸ auf.
 Oben Suche und Filter nach Klasse und Raum. **Mehrere Zeilen** markieren und gemeinsam Klasse, Telegram, Aktiv oder Verzögerung setzen oder entfernen.
-**Datenpunkt hinzufügen** über die ID. **Speichern** übernimmt alle Änderungen auf einmal in die Zahnrad-Einstellungen der Datenpunkte (gelb = geändert, rot = wird entfernt).
+**Datenpunkt hinzufügen** über die ID oder mit „Auswählen …" (Ordnerbaum mit Suche, mehrere anhaken); der Baum steht auch bei den Zusatzwerten zur Verfügung. **Speichern** übernimmt alle Änderungen auf einmal in die Zahnrad-Einstellungen der Datenpunkte (gelb = geändert, rot = wird entfernt).
 Zahnrad und Admin-Seite zeigen immer dasselbe, es gibt nur eine Konfiguration.
 
 ## Status

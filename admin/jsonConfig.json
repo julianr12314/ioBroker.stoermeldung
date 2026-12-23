@@ -46,36 +46,45 @@
               "type": "text",
               "attr": "id",
               "title": "ID (fest, nicht ändern)",
-              "width": "18%",
+              "width": "12%",
               "default": ""
             },
             {
               "type": "text",
               "attr": "name",
               "title": "Name",
-              "width": "30%",
+              "width": "20%",
               "default": "Neue Klasse"
             },
             {
               "type": "color",
               "attr": "color",
               "title": "Farbe",
-              "width": "16%",
+              "width": "12%",
               "default": "#e53935"
             },
             {
               "type": "checkbox",
               "attr": "needsAck",
               "title": "Quittierpflicht",
-              "width": "16%",
+              "width": "12%",
               "default": true
             },
             {
               "type": "checkbox",
               "attr": "telegram",
               "title": "Telegram",
-              "width": "14%",
+              "width": "10%",
               "default": false
+            },
+            {
+              "type": "selectSendTo",
+              "attr": "recipients",
+              "title": "Telegram-Empfänger (leer = alle)",
+              "width": "34%",
+              "command": "getTelegramChats",
+              "multiple": true,
+              "default": []
             }
           ]
         }

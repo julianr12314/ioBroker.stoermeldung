@@ -26,6 +26,12 @@
   #msg { margin: 6px 0; min-height: 18px; }
   .err { color: var(--err); } .ok { color: var(--ok); }
   #bulk { display: none; background: var(--bulk); padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+  #pick { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10; }
+  #pickBox { background: var(--bg); color: var(--fg); border: 1px solid var(--inputb); border-radius: 6px; width: min(720px, 94vw); height: 80vh; margin: 6vh auto 0; display: flex; flex-direction: column; padding: 12px; }
+  #pickList { flex: 1; overflow: auto; border: 1px solid var(--line); margin: 8px 0; padding: 4px; }
+  .pi { padding: 2px 0; white-space: nowrap; } .pi .nm { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .pi .tw { cursor: pointer; display: inline-block; width: 18px; text-align: center; }
+  .pi.done { opacity: .5; }
   .x input[type=text] { width: 230px; } .x input[type=number] { width: 60px; } .x input.u { width: 70px; }
 </style>
 </head>
@@ -41,6 +47,7 @@
 <div class="bar">
   <input type="text" id="newOid" placeholder="Datenpunkt-ID hinzufügen, z. B. 0_userdata.0.Test" size="42">
   <button id="add">Hinzufügen</button>
+  <button id="addPick">Auswählen …</button>
 </div>
 <div id="bulk" class="bar">
   <b id="bulkCount"></b>
@@ -61,6 +68,13 @@
   <tbody id="rows"></tbody>
 </table>
 
+<div id="pick"><div id="pickBox">
+  <b id="pickTitle">Datenpunkte auswählen</b>
+  <input type="text" id="pickSearch" placeholder="Suche nach ID oder Name (mind. 2 Zeichen) – leer = Ordnerbaum" style="margin-top:8px;width:100%">
+  <div id="pickList"></div>
+  <div class="bar" style="margin:0"><span id="pickInfo" class="small" style="flex:1"></span>
+    <button id="pickCancel">Abbrechen</button><button id="pickOk" class="primary">Übernehmen</button></div>
+</div></div>
 <script src="../../lib/js/socket.io.js"></script>
 <script>
 (function () {
@@ -136,10 +150,10 @@
         + '</tr>';
       if (r.open) {
         html += '<tr class="extra x" data-i="' + i + '"><td></td><td></td><td colspan="9">'
-          + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> <button data-f="pick1"' + dis + '>…</button> '
           + 'Einheit <input type="text" class="u" data-f="v1Unit" value="' + esc(c.v1Unit) + '"' + dis + '> '
           + 'Stellen <input type="number" data-f="v1Dec" min="0" max="6" value="' + esc(c.v1Dec) + '"' + dis + '>'
-          + '<br>Zusatzwert {2}: <input type="text" data-f="v2Oid" value="' + esc(c.v2Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> '
+          + '<br>Zusatzwert {2}: <input type="text" data-f="v2Oid" value="' + esc(c.v2Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> <button data-f="pick2"' + dis + '>…</button> '
           + 'Einheit <input type="text" class="u" data-f="v2Unit" value="' + esc(c.v2Unit) + '"' + dis + '> '
           + 'Stellen <input type="number" data-f="v2Dec" min="0" max="6" value="' + esc(c.v2Dec) + '"' + dis + '>'
           + '<br><span class="small">Einheit leer = Einheit des Datenpunkts. Im Meldetext mit {1} und {2} einsetzen.</span></td></tr>';
@@ -176,9 +190,14 @@
     render();
   });
   $('rows').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b || b.getAttribute('data-f') !== 'open') { return; }
+    var b = e.target.closest('button'); if (!b) { return; }
+    var f = b.getAttribute('data-f');
     var r = rows[Number(b.closest('tr').getAttribute('data-i'))];
-    r.open = !r.open; render();
+    if (f === 'open') { r.open = !r.open; render(); return; }
+    if (f === 'pick1' || f === 'pick2') {
+      var key = f === 'pick1' ? 'v1Oid' : 'v2Oid';
+      openPicker('Zusatzwert wählen', false, function (ids) { if (ids[0]) { r.cfg[key] = ids[0]; render(); } });
+    }
   });
   ['search', 'fClass', 'fRoom'].forEach(function (id) { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
   $('selAll').addEventListener('change', function () {
@@ -228,6 +247,74 @@
     load();
   });
   window.addEventListener('beforeunload', function (e) { if (rows.some(isDirty)) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- Datenpunkt-Auswahl (Ordnerbaum + Suche) ----
+  var pickCb = null, pickMulti = true, pickSel = {};
+  function monitored(id) { return rows.some(function (r) { return r.oid === id && !r.removed; }); }
+  function pickItem(it, depth) {
+    var cb = it.isState ? '<input type="checkbox" data-id="' + esc(it.id) + '"' + (pickSel[it.id] ? ' checked' : '') + (pickMulti && monitored(it.id) ? ' disabled' : '') + '>' : '';
+    var tw = it.hasChildren ? '<span class="tw" data-open="' + esc(it.id) + '.">▸</span>' : '<span class="tw"></span>';
+    var done = pickMulti && it.isState && monitored(it.id);
+    return '<div class="pi' + (done ? ' done' : '') + '" style="padding-left:' + (depth * 16) + 'px">' + tw + cb + ' ' + esc(it.seg || it.id)
+      + (it.name ? '<span class="nm">' + esc(it.name) + '</span>' : '') + (done ? '<span class="nm">(überwacht)</span>' : '')
+      + '<div class="kids" data-for="' + esc(it.id) + '."></div></div>';
+  }
+  function pickBrowse(prefix, container, depth) {
+    container.innerHTML = '<span class="small">Lade …</span>';
+    ask('browse', { prefix: prefix }).then(function (res) {
+      container.innerHTML = res.items.map(function (it) { return pickItem(it, depth); }).join('') || '<span class="small">leer</span>';
+    }).catch(function (e) { container.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+  }
+  function pickCount() { var n = Object.keys(pickSel).length; $('pickInfo').textContent = n + ' ausgewählt'; }
+  function pickReset() {
+    var q = $('pickSearch').value.trim();
+    if (q.length >= 2) {
+      $('pickList').innerHTML = '<span class="small">Suche …</span>';
+      ask('search', { q: q }).then(function (res) {
+        $('pickList').innerHTML = res.items.map(function (it) { return pickItem(it, 0); }).join('') || '<span class="small">Nichts gefunden</span>';
+      }).catch(function (e) { $('pickList').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+    } else {
+      pickBrowse('', $('pickList'), 0);
+    }
+  }
+  function openPicker(title, multi, cb) {
+    pickCb = cb; pickMulti = multi; pickSel = {};
+    $('pickTitle').textContent = title; $('pickSearch').value = ''; $('pick').style.display = 'block';
+    pickCount(); pickReset();
+  }
+  var pickTimer = null;
+  $('pickSearch').addEventListener('input', function () { clearTimeout(pickTimer); pickTimer = setTimeout(pickReset, 300); });
+  $('pickList').addEventListener('click', function (e) {
+    var tw = e.target.closest('.tw[data-open]');
+    if (tw) {
+      var kids = tw.parentNode.querySelector('.kids');
+      if (kids.getAttribute('data-loaded')) { kids.style.display = kids.style.display === 'none' ? '' : 'none'; tw.textContent = kids.style.display === 'none' ? '▸' : '▾'; return; }
+      kids.setAttribute('data-loaded', '1'); tw.textContent = '▾';
+      var depth = (parseInt(tw.parentNode.style.paddingLeft, 10) || 0) / 16 + 1;
+      pickBrowse(tw.getAttribute('data-open'), kids, depth);
+    }
+  });
+  $('pickList').addEventListener('change', function (e) {
+    var id = e.target.getAttribute('data-id'); if (!id) { return; }
+    if (!pickMulti) { pickSel = {}; $('pickList').querySelectorAll('input[data-id]').forEach(function (x) { if (x !== e.target) { x.checked = false; } }); }
+    if (e.target.checked) { pickSel[id] = true; } else { delete pickSel[id]; }
+    pickCount();
+  });
+  $('pickCancel').addEventListener('click', function () { $('pick').style.display = 'none'; });
+  $('pickOk').addEventListener('click', function () {
+    $('pick').style.display = 'none';
+    if (pickCb) { pickCb(Object.keys(pickSel)); }
+  });
+  $('addPick').addEventListener('click', function () {
+    openPicker('Datenpunkte zur Überwachung hinzufügen', true, function (ids) {
+      ids.forEach(function (oid) {
+        var ex = rows.filter(function (r) { return r.oid === oid; })[0];
+        if (ex) { ex.removed = false; return; }
+        rows.unshift({ oid: oid, name: oid, room: '', func: '', orig: {}, cfg: { enabled: true, condition: 'true', class: (data.classes[0] || {}).id, telegram: 'class' }, isNew: true });
+      });
+      render();
+    });
+  });
 
   function load(keepMsg) {
     if (!keepMsg) { msg('Lade …'); }

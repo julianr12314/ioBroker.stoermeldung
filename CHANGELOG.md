@@ -2,6 +2,12 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.4.0 – 2026-12-23
+- Neu: Auf der Admin-Seite „Störmeldungen" öffnet „Auswählen …" ein Fenster mit aufklappbarem Ordnerbaum und Suche nach ID oder Name. Mehrere Datenpunkte lassen sich
+  anhaken und zusammen hinzufügen, schon überwachte sind markiert. Dasselbe Fenster gibt es bei den Zusatzwerten {1} und {2} („…"). Das Textfeld bleibt.
+- Neu: Telegram-Empfänger je Klasse (Tabelle „Meldeklassen"): Personen und Gruppen aus den bekannten Chats der Telegram-Instanz (`communicate.chats`, `communicate.users`),
+  mehrere möglich; ohne Auswahl geht die Nachricht wie bisher an alle. Bestehende Klassen bleiben unverändert (= alle).
+
 ## 0.3.3 – 2026-12-23
 - Geändert: Die Admin-Seite „Störmeldungen" übernimmt das Design des Admins (dunkel oder hell, aus dem Parameter `react`; ohne Parameter das Farbschema des Browsers).
 - Geändert: Spalten schmaler (feste Spaltenbreiten, Eingabefelder füllen die Zelle), die Tabelle passt jetzt in die Breite.

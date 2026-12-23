@@ -497,11 +497,50 @@ class Stoermeldung extends utils.Adapter {
         }
         const where = [rec.room, rec.func].filter(Boolean).join(' / ');
         const text = `${rec.className}: ${rec.text}${where ? ` (${where})` : ''}`;
+        const inst = this.config.telegramInstance || 'telegram.0';
+        // Empfänger je Klasse (Chat-IDs von Personen und Gruppen); ohne Auswahl geht die Nachricht an alle
+        let rec_ = cls.recipients;
+        if (typeof rec_ === 'string') {
+            rec_ = rec_.split(/[,;\s]+/);
+        }
+        rec_ = (Array.isArray(rec_) ? rec_ : []).map(x => String(x).trim()).filter(Boolean);
         try {
-            this.sendTo(this.config.telegramInstance || 'telegram.0', 'send', { text });
+            if (!rec_.length) {
+                this.sendTo(inst, 'send', { text });
+            } else {
+                for (const chatId of rec_) {
+                    this.sendTo(inst, 'send', { text, chatId });
+                }
+            }
         } catch (e) {
             this.log.warn(`Telegram konnte nicht gesendet werden: ${e.message}`);
         }
+    }
+
+    // Auswahlliste für die Telegram-Empfänger: bekannte Chats (Personen, Gruppen) der Telegram-Instanz
+    async getTelegramChats() {
+        const inst = this.config.telegramInstance || 'telegram.0';
+        const list = new Map();
+        const read = async id => {
+            try {
+                const st = await this.getForeignStateAsync(`${inst}.communicate.${id}`);
+                return st && st.val ? JSON.parse(String(st.val)) : {};
+            } catch {
+                return {};
+            }
+        };
+        const chats = await read('chats');
+        for (const [id, c] of Object.entries(chats)) {
+            const kind = c.type === 'private' || !c.type ? '' : c.type === 'channel' ? ' (Kanal)' : ' (Gruppe)';
+            list.set(String(id), `${c.title || id}${kind}`);
+        }
+        const users = await read('users');
+        for (const [id, u] of Object.entries(users)) {
+            if (!list.has(String(id))) {
+                list.set(String(id), (u && (u.userName || u.firstName || u.sName)) || String(id));
+            }
+        }
+        return [...list.entries()].map(([value, label]) => ({ value, label }));
     }
 
     // ---- Admin-Seite "Störmeldungen" (admin/tab.html) ----
@@ -569,6 +608,61 @@ class Stoermeldung extends utils.Adapter {
             }
         }
         return { saved, errors };
+    }
+
+    // Datenpunkt-Auswahl (Ordnerbaum): alle States, kurz zwischengespeichert
+    async stateIndex() {
+        if (this.stateIdx && Date.now() - this.stateIdx.ts < 30000) {
+            return this.stateIdx.list;
+        }
+        const res = await this.getObjectViewAsync('system', 'state', {});
+        const list = ((res && res.rows) || []).map(r => ({
+            id: r.id,
+            name: this.pickName(r.value && r.value.common && r.value.common.name, ''),
+        }));
+        this.stateIdx = { ts: Date.now(), list };
+        return list;
+    }
+
+    async browse(prefix) {
+        const pre = prefix || '';
+        const nodes = new Map();
+        for (const st of await this.stateIndex()) {
+            if (!st.id.startsWith(pre)) {
+                continue;
+            }
+            const rest = st.id.slice(pre.length);
+            const seg = rest.split('.')[0];
+            if (!seg) {
+                continue;
+            }
+            const n = nodes.get(seg) || { seg, id: pre + seg, isState: false, hasChildren: false, name: '' };
+            if (rest === seg) {
+                n.isState = true;
+                n.name = st.name;
+            } else {
+                n.hasChildren = true;
+            }
+            nodes.set(seg, n);
+        }
+        return { items: [...nodes.values()].sort((a, b) => a.seg.localeCompare(b.seg, 'de', { numeric: true })) };
+    }
+
+    async searchStates(q) {
+        const needle = String(q || '').trim().toLowerCase();
+        if (needle.length < 2) {
+            return { items: [] };
+        }
+        const items = [];
+        for (const st of await this.stateIndex()) {
+            if (st.id.toLowerCase().includes(needle) || (st.name && st.name.toLowerCase().includes(needle))) {
+                items.push({ id: st.id, name: st.name, isState: true });
+                if (items.length >= 300) {
+                    break;
+                }
+            }
+        }
+        return { items };
     }
 
     rowToCfg(row) {
@@ -664,6 +758,26 @@ class Stoermeldung extends utils.Adapter {
             let res;
             try {
                 res = obj.command === 'getPoints' ? await this.getPoints() : await this.savePoints(obj.message);
+            } catch (e) {
+                res = { error: e.message };
+            }
+            this.sendTo(obj.from, obj.command, res, obj.callback);
+            return;
+        }
+        if (obj && obj.command === 'getTelegramChats') {
+            let list = [];
+            try {
+                list = await this.getTelegramChats();
+            } catch (e) {
+                this.log.warn(`Telegram-Chats nicht lesbar: ${e.message}`);
+            }
+            this.sendTo(obj.from, obj.command, list, obj.callback);
+            return;
+        }
+        if (obj && (obj.command === 'browse' || obj.command === 'search')) {
+            let res;
+            try {
+                res = obj.command === 'browse' ? await this.browse(obj.message && obj.message.prefix) : await this.searchStates(obj.message && obj.message.q);
             } catch (e) {
                 res = { error: e.message };
             }

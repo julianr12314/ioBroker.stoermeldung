@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.3.3",
+    "version": "0.4.0",
     "news": {
+      "0.4.0": {
+        "en": "datapoint picker (folder tree), telegram recipients per class (persons and groups)",
+        "de": "Datenpunkt-Auswahl (Ordnerbaum), Telegram-Empfänger je Klasse (Personen und Gruppen)"
+      },
       "0.3.3": {
         "en": "admin page follows the admin theme, narrower columns",
         "de": "Admin-Seite folgt dem Admin-Design, schmalere Spalten"
