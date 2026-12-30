@@ -45,10 +45,11 @@ tests.integration(path.join(__dirname, '..'), {
                         classesVersion: 2, // so kam es beim Update von 0.4.0 auf 0.5.0 an (Standardwert ergänzt, Feuer fehlte)
                     },
                 });
-                await h.states.setStateAsync(`${NS}.alarms.history`, {
-                    val: JSON.stringify([{ id: 'x', oid: 'weg.0.alt', text: 'Altlast', cls: 'stoerung', come: 1000, gone: 0, ack: 0 }]),
-                    ack: true,
-                });
+                // Die Historie-Datei hat Vorrang vor dem Datenpunkt, deshalb hier die Datei
+                await h.objects.writeFileAsync(`${NS}.data`, 'history.json', JSON.stringify({
+                    version: 1,
+                    records: [{ id: 'x', oid: 'weg.0.alt', text: 'Altlast', cls: 'stoerung', come: 1000, gone: 0, ack: 0 }],
+                }));
                 await h.startAdapterAndWait();
             });
 
