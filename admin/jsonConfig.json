@@ -4,11 +4,17 @@
   "items": {
     "general": {
       "type": "panel",
-      "label": "Allgemein",
+      "label": {
+        "de": "Allgemein",
+        "en": "General"
+      },
       "items": {
         "maxHistory": {
           "type": "number",
-          "label": "Maximale Anzahl Meldungen in der Historie",
+          "label": {
+            "de": "Maximale Anzahl Meldungen in der Historie",
+            "en": "Maximum number of alarms in the history"
+          },
           "min": 10,
           "max": 20000,
           "default": 1000,
@@ -17,7 +23,10 @@
         },
         "compactRows": {
           "type": "number",
-          "label": "Zeilen in der Kompaktansicht",
+          "label": {
+            "de": "Zeilen in der Kompaktansicht",
+            "en": "Rows in the compact view"
+          },
           "min": 1,
           "max": 20,
           "default": 4,
@@ -26,7 +35,10 @@
         },
         "telegramInstance": {
           "type": "text",
-          "label": "Telegram-Instanz",
+          "label": {
+            "de": "Telegram-Instanz",
+            "en": "Telegram instance"
+          },
           "default": "telegram.0",
           "xs": 12,
           "md": 6
@@ -35,56 +47,129 @@
     },
     "classesTab": {
       "type": "panel",
-      "label": "Meldeklassen",
+      "label": {
+        "de": "Meldeklassen",
+        "en": "Alarm classes"
+      },
       "items": {
         "classes": {
           "type": "table",
-          "label": "Meldeklassen",
+          "label": {
+            "de": "Meldeklassen",
+            "en": "Alarm classes"
+          },
           "xs": 12,
           "items": [
             {
               "type": "text",
               "attr": "id",
-              "title": "ID (fest, nicht ändern)",
+              "title": {
+                "de": "ID (fest, nicht ändern)",
+                "en": "ID (fixed, do not change)"
+              },
               "width": "12%",
               "default": ""
             },
             {
               "type": "text",
               "attr": "name",
-              "title": "Name",
+              "title": {
+                "de": "Name",
+                "en": "Name"
+              },
               "width": "20%",
               "default": "Neue Klasse"
             },
             {
               "type": "color",
               "attr": "color",
-              "title": "Farbe",
+              "title": {
+                "de": "Farbe",
+                "en": "Colour"
+              },
               "width": "12%",
               "default": "#e53935"
             },
             {
               "type": "checkbox",
-              "attr": "needsAck",
-              "title": "Quittierpflicht",
+              "attr": "blink",
+              "title": {
+                "de": "Blinkt",
+                "en": "Blinks"
+              },
               "width": "12%",
-              "default": true
+              "default": false
             },
             {
               "type": "checkbox",
               "attr": "telegram",
-              "title": "Telegram",
+              "title": {
+                "de": "Telegram",
+                "en": "Telegram"
+              },
               "width": "10%",
               "default": false
             },
             {
               "type": "selectSendTo",
               "attr": "recipients",
-              "title": "Telegram-Empfänger (leer = alle)",
+              "title": {
+                "de": "Telegram-Empfänger (leer = alle)",
+                "en": "Telegram recipients (empty = all)"
+              },
               "width": "34%",
               "command": "getTelegramChats",
               "multiple": true,
               "default": []
+            }
+          ]
+        }
+      }
+    },
+    "ackTab": {
+      "type": "panel",
+      "label": {
+        "de": "Quittieren",
+        "en": "Acknowledge"
+      },
+      "items": {
+        "ackInfo": {
+          "type": "staticText",
+          "text": {
+            "de": "Beim Quittieren wird jeder dieser Datenpunkte auf true gesetzt. Aktive Meldungen bleiben stehen, bis die Steuerung sie zurücknimmt.",
+            "en": "Acknowledging sets each of these states to true. Active alarms stay until the PLC clears them."
+          },
+          "xs": 12
+        },
+        "ackTargets": {
+          "type": "table",
+          "label": {
+            "de": "Quittier-Datenpunkte",
+            "en": "Acknowledge states"
+          },
+          "xs": 12,
+          "items": [
+            {
+              "type": "objectId",
+              "attr": "oid",
+              "title": {
+                "de": "Datenpunkt",
+                "en": "State"
+              },
+              "width": "70%",
+              "default": ""
+            },
+            {
+              "type": "number",
+              "attr": "resetMs",
+              "title": {
+                "de": "Nach ms auf false (0 = Steuerung setzt selbst zurück)",
+                "en": "Back to false after ms (0 = PLC resets it)"
+              },
+              "width": "30%",
+              "min": 0,
+              "max": 60000,
+              "default": 0
             }
           ]
         }

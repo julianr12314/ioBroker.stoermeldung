@@ -2,6 +2,16 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.5.0 – 2026-12-30
+- Neu: Klasse „Feuer" (ID `feuer`). In bestehenden Installationen wird sie beim ersten Start einmalig ergänzt, vorhandene Klassen bleiben unverändert.
+- Neu: Haken „Blinkt" je Klasse (Standard: nur Feuer). In `alarms.active` steht dazu je Meldung `blink`.
+- Neu: Reiter „Quittieren" mit den Datenpunkten, die beim Quittieren auf true gesetzt werden (Quittierbits der S7), wahlweise mit automatischem Zurücksetzen.
+- Neu: `alarms.recent` mit den letzten 100 gegangenen Meldungen für den Verlauf in der Visu.
+- Geändert: Der Adapter hält Meldungen nicht mehr selbst bis zum Quittieren fest. Ist ein Fehler weg, steht er nur noch in der Historie; ob er gespeichert wird,
+  entscheidet die S7. Aktive Meldungen lassen sich nicht wegquittieren. Der Haken „Quittierpflicht" entfällt, `alarms.ack` wirkt wie `alarms.ackAll`.
+- Behoben: Eine Meldung blieb aktiv, wenn ihr Datenpunkt nicht mehr überwacht oder gelöscht wurde.
+- Admin-Texte der Instanz-Einstellungen zusätzlich auf Englisch. Tests mit @iobroker/testing (`npm test`).
+
 ## 0.4.0 – 2026-12-23
 - Neu: Auf der Admin-Seite „Störmeldungen" öffnet „Auswählen …" ein Fenster mit aufklappbarem Ordnerbaum und Suche nach ID oder Name. Mehrere Datenpunkte lassen sich
   anhaken und zusammen hinzufügen, schon überwachte sind markiert. Dasselbe Fenster gibt es bei den Zusatzwerten {1} und {2} („…"). Das Textfeld bleibt.

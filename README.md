@@ -8,7 +8,7 @@ ioBroker Admin → Adapter → „Aus eigener URL installieren" (Katze/GitHub-Sy
 
 ## Einrichtung
 1. **Instanz-Einstellungen → Allgemein:** Historienlänge (Standard 1000), Zeilen der Kompaktansicht (Standard 4), Telegram-Instanz (`telegram.0`).
-2. **Meldeklassen:** Name, Farbe, Quittierpflicht und Haken „Telegram" je Klasse. Die ID bleibt beim Umbenennen gleich.
+2. **Meldeklassen:** Name, Farbe, Haken „Blinkt" und „Telegram" je Klasse. Die ID bleibt beim Umbenennen gleich.
 3. **Pro Datenpunkt** (Objekte → Zahnrad bei „stoermeldung.0") **oder gesammelt in der Tabelle** „Datenpunkte (Übersicht)":
    Meldetext (leer = Name des Datenpunkts), Klasse, Bedingung, Grenzwert, „Geht bei", Verzögerung, Telegram, Zusatzwerte.
 
@@ -37,8 +37,8 @@ Oben Suche und Filter nach Klasse und Raum. **Mehrere Zeilen** markieren und gem
 Zahnrad und Admin-Seite zeigen immer dasselbe, es gibt nur eine Konfiguration.
 
 ## Status
-Kommend → Kommend, quittiert → Gegangen → (Gegangen, quittiert = nur noch in der Historie).
-Klassen ohne Quittierpflicht gelten sofort als quittiert.
+Aktiv → Gegangen (nur noch in der Historie). Ob ein Fehler bis zum Quittieren ansteht, entscheidet die Steuerung.
+Quittieren setzt die Datenpunkte aus dem Reiter „Quittieren" auf true; aktive Meldungen bleiben stehen, bis die Steuerung sie zurücknimmt.
 
 ## Datenpunkte (`stoermeldung.0.alarms.*`)
 `html` (aktive Liste), `htmlHistory`, `active`/`history` (JSON), `count`, `unackCount`, `anyActive`, `anyUnacked`,

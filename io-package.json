@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "news": {
+      "0.5.0": {
+        "en": "class \"Fire\", blinking per class, acknowledge bit for the PLC, active list without gone alarms",
+        "de": "Klasse „Feuer“, Blinken je Klasse, Quittierbit für die S7, aktive Liste ohne gegangene Meldungen"
+      },
       "0.4.0": {
         "en": "datapoint picker (folder tree), telegram recipients per class (persons and groups)",
         "de": "Datenpunkt-Auswahl (Ordnerbaum), Telegram-Empfänger je Klasse (Personen und Gruppen)"
@@ -130,18 +134,27 @@
         "id": "stoerung",
         "name": "Störung",
         "color": "#e53935",
-        "needsAck": true,
-        "telegram": false
+        "telegram": false,
+        "blink": false
       },
       {
         "id": "warnung",
         "name": "Warnung",
         "color": "#fbc02d",
-        "needsAck": true,
+        "telegram": false,
+        "blink": false
+      },
+      {
+        "id": "feuer",
+        "name": "Feuer",
+        "color": "#d01c0d",
+        "blink": true,
         "telegram": false
       }
     ],
-    "telegramInstance": "telegram.0"
+    "telegramInstance": "telegram.0",
+    "classesVersion": 2,
+    "ackTargets": []
   },
   "objects": [],
   "instanceObjects": [
@@ -167,6 +180,19 @@
       "type": "state",
       "common": {
         "name": "Aktive Meldungen (JSON)",
+        "type": "string",
+        "role": "json",
+        "read": true,
+        "write": false,
+        "def": "[]"
+      },
+      "native": {}
+    },
+    {
+      "_id": "alarms.recent",
+      "type": "state",
+      "common": {
+        "name": "Verlauf: letzte 100 gegangene Meldungen (JSON)",
         "type": "string",
         "role": "json",
         "read": true,
@@ -231,7 +257,7 @@
       "_id": "alarms.unackCount",
       "type": "state",
       "common": {
-        "name": "Anzahl nicht quittiert",
+        "name": "Anzahl aktive Meldungen (wie count)",
         "type": "number",
         "role": "value",
         "read": true,
@@ -244,7 +270,7 @@
       "_id": "alarms.anyActive",
       "type": "state",
       "common": {
-        "name": "Mindestens eine Meldung kommend",
+        "name": "Mindestens eine Meldung aktiv",
         "type": "boolean",
         "role": "indicator.alarm",
         "read": true,
@@ -257,7 +283,7 @@
       "_id": "alarms.anyUnacked",
       "type": "state",
       "common": {
-        "name": "Mindestens eine Meldung unquittiert",
+        "name": "Mindestens eine Meldung aktiv (wie anyActive)",
         "type": "boolean",
         "role": "indicator.alarm",
         "read": true,
@@ -347,7 +373,7 @@
       "_id": "alarms.ack",
       "type": "state",
       "common": {
-        "name": "Meldung quittieren (Meldungs-ID schreiben)",
+        "name": "Quittieren (beliebigen Text schreiben, wirkt wie ackAll)",
         "type": "string",
         "role": "text",
         "read": true,
@@ -360,7 +386,7 @@
       "_id": "alarms.ackAll",
       "type": "state",
       "common": {
-        "name": "Alle quittieren",
+        "name": "Quittieren (Quittierbits an die Steuerung)",
         "type": "boolean",
         "role": "button",
         "read": false,

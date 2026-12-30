@@ -2,6 +2,7 @@
 
 const utils = require('@iobroker/adapter-core');
 const { renderHtml, renderCompact, renderPopup, renderFilterBar } = require('./lib/render');
+const { addFireClass, currentList, recentList, resetTargets } = require('./lib/alarms');
 
 class Stoermeldung extends utils.Adapter {
     constructor(options) {
@@ -16,6 +17,7 @@ class Stoermeldung extends utils.Adapter {
         this.lastToggle = {}; // oid -> letzter Wert des Toggle-Bits
         this.filter = { cls: '', room: '', period: 'all' };
         this.saveTimer = null;
+        this.resetTimers = {}; // Quittier-Datenpunkt -> Timer zum Zurücksetzen
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
         this.on('objectChange', (id, obj) => this.onObjectChange(id, obj));
@@ -26,7 +28,7 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async onReady() {
-        await this.fixAdminTab();
+        await this.updateInstance();
         await this.setObjectNotExistsAsync('data', {
             type: 'meta',
             common: { name: 'Daten (Historie)', type: 'meta.user' },
@@ -65,6 +67,14 @@ class Stoermeldung extends utils.Adapter {
             const s = await this.getForeignStateAsync(oid);
             if (s) {
                 this.evaluate(oid, s.val, true);
+            } else if (!(await this.getForeignObjectAsync(oid))) {
+                this.closeRecord(oid); // Datenpunkt gibt es nicht mehr
+            }
+        }
+        // Meldungen von nicht mehr überwachten Datenpunkten beenden, sonst blieben sie für immer aktiv
+        for (const rec of this.records) {
+            if (!rec.gone && !this.watched[rec.oid]) {
+                this.closeRecord(rec.oid);
             }
         }
         this.publish();
@@ -114,21 +124,36 @@ class Stoermeldung extends utils.Adapter {
         this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
     }
 
-    // Admin nimmt adminTab.link wörtlich als Pfad ab der Admin-Wurzel. Ein Rest aus einer älteren Version
-    // ("tab.html") führt zum 404 – hier wird er im eigenen Instanzobjekt korrigiert (einmalig, startet die Instanz neu).
-    async fixAdminTab() {
+    // Eigenes Instanzobjekt einmalig nachziehen (startet die Instanz neu):
+    // - Admin nimmt adminTab.link wörtlich als Pfad ab der Admin-Wurzel, ein alter Rest ("tab.html") führt zum 404
+    // - ab 0.5.0 gibt es die Klasse "Feuer"; Bestandsinstallationen haben ihre eigene Klassenliste, dort wird sie ergänzt
+    async updateInstance() {
         const id = `system.adapter.${this.namespace}`;
         const want = `adapter/${this.name}/tab.html`;
         try {
             const obj = await this.getForeignObjectAsync(id);
-            const tab = obj && obj.common && obj.common.adminTab;
+            if (!obj) {
+                return;
+            }
+            let changed = false;
+            const tab = obj.common && obj.common.adminTab;
             if (tab && tab.link !== want) {
                 this.log.info(`Admin-Seite: Link "${tab.link}" wird auf "${want}" korrigiert`);
                 tab.link = want;
+                changed = true;
+            }
+            const native = addFireClass(obj.native);
+            if (native) {
+                this.log.info('Meldeklasse "Feuer" ergänzt');
+                obj.native = native;
+                this.config.classes = native.classes; // gilt sofort, auch vor dem Neustart
+                changed = true;
+            }
+            if (changed) {
                 await this.setForeignObjectAsync(id, obj);
             }
         } catch (e) {
-            this.log.warn(`Admin-Seite konnte nicht geprüft werden: ${e.message}`);
+            this.log.warn(`Instanzobjekt konnte nicht geprüft werden: ${e.message}`);
         }
     }
 
@@ -250,6 +275,14 @@ class Stoermeldung extends utils.Adapter {
             this.unsubscribeForeignStates(oid);
             clearTimeout(this.timers[oid]);
             delete this.timers[oid];
+            this.closeRecord(oid);
+        }
+    }
+
+    closeRecord(oid) {
+        const rec = this.activeRecord(oid);
+        if (rec) {
+            this.markGone(rec);
         }
     }
 
@@ -268,6 +301,8 @@ class Stoermeldung extends utils.Adapter {
         this.applyCustom(id, cfg);
         if (this.watched[id]) {
             await this.loadMeta(id);
+        } else if (wasWatched) {
+            this.publish();
         }
         if (this.watched[id] && !wasWatched) {
             const s = await this.getForeignStateAsync(id);
@@ -284,14 +319,14 @@ class Stoermeldung extends utils.Adapter {
         }
         if (id === `${this.namespace}.alarms.ack`) {
             if (!state.ack && state.val) {
-                this.acknowledge(String(state.val));
+                this.acknowledge();
                 this.setState('alarms.ack', { val: '', ack: true });
             }
             return;
         }
         if (id === `${this.namespace}.alarms.ackAll`) {
             if (!state.ack) {
-                this.acknowledge(null);
+                this.acknowledge();
             }
             return;
         }
@@ -450,7 +485,7 @@ class Stoermeldung extends utils.Adapter {
 
     getClass(id) {
         const classes = this.config.classes || [];
-        return classes.find(c => c.id === id) || classes[0] || { id: 'x', name: 'Meldung', color: '#e53935', needsAck: true };
+        return classes.find(c => c.id === id) || classes[0] || { id: 'x', name: 'Meldung', color: '#e53935' };
     }
 
     createRecord(oid) {
@@ -469,10 +504,8 @@ class Stoermeldung extends utils.Adapter {
             cls: cls.id,
             className: cls.name,
             color: cls.color,
-            needsAck: cls.needsAck !== false,
             come: now,
             gone: 0,
-            ack: cls.needsAck === false ? now : 0,
         });
         this.notifyTelegram(this.records[0], cfg, cls);
         const max = Number(this.config.maxHistory) || 1000;
@@ -677,18 +710,32 @@ class Stoermeldung extends utils.Adapter {
         return cfg;
     }
 
+    // Erledigt = gegangen. Ob ein Fehler bis zum Quittieren ansteht, entscheidet die S7, nicht der Adapter.
     isDone(r) {
-        return !!r.gone && !!r.ack;
+        return !!r.gone;
     }
 
-    acknowledge(id) {
-        const now = Date.now();
-        for (const r of this.records) {
-            if (!r.ack && (id === null || r.id === id)) {
-                r.ack = now;
+    // Quittieren: Quittierbits an die Steuerung schicken. Aktive Meldungen bleiben stehen, bis ihr Datenpunkt geht.
+    async acknowledge() {
+        const targets = resetTargets(this.config.ackTargets);
+        if (!targets.length) {
+            this.log.warn('Quittieren: kein Quittier-Datenpunkt eingestellt (Instanz-Einstellungen, Reiter "Quittieren")');
+            return;
+        }
+        for (const t of targets) {
+            try {
+                await this.setForeignStateAsync(t.oid, { val: true, ack: false });
+                if (t.resetMs > 0) {
+                    clearTimeout(this.resetTimers[t.oid]);
+                    this.resetTimers[t.oid] = setTimeout(() => {
+                        delete this.resetTimers[t.oid];
+                        this.setForeignState(t.oid, { val: false, ack: false });
+                    }, t.resetMs);
+                }
+            } catch (e) {
+                this.log.warn(`Quittieren über ${t.oid} fehlgeschlagen: ${e.message}`);
             }
         }
-        this.publish();
     }
 
     filterRecords(list) {
@@ -715,25 +762,25 @@ class Stoermeldung extends utils.Adapter {
 
     publish() {
         const active = this.records.filter(r => !this.isDone(r));
-        const unack = active.filter(r => !r.ack);
-        const open = active.filter(r => !r.gone);
-        this.setState('alarms.active', { val: JSON.stringify(active), ack: true });
+        const classes = this.config.classes || [];
+        this.setState('alarms.active', { val: JSON.stringify(currentList(active, classes)), ack: true });
+        this.setState('alarms.recent', { val: JSON.stringify(recentList(this.records)), ack: true });
         this.setState('alarms.count', { val: active.length, ack: true });
-        this.setState('alarms.unackCount', { val: unack.length, ack: true });
-        this.setState('alarms.anyActive', { val: open.length > 0, ack: true });
-        this.setState('alarms.anyUnacked', { val: unack.length > 0, ack: true });
+        this.setState('alarms.unackCount', { val: active.length, ack: true });
+        this.setState('alarms.anyActive', { val: active.length > 0, ack: true });
+        this.setState('alarms.anyUnacked', { val: active.length > 0, ack: true });
         this.setState('alarms.html', {
-            val: renderHtml(active, { ns: this.namespace, ackButtons: true }),
+            val: renderHtml(active, { current: true }),
             ack: true,
         });
         this.setState('alarms.htmlHistory', {
-            val: renderHtml(this.records, { ns: this.namespace, ackButtons: false }),
+            val: renderHtml(this.records),
             ack: true,
         });
-        const activeHtml = renderHtml(active, { ns: this.namespace, ackButtons: true });
+        const activeHtml = renderHtml(active, { current: true });
         const filtered = this.filterRecords(this.records);
         const histHtml = renderFilterBar(this.records, this.config.classes || [], this.filter, this.namespace)
-            + renderHtml(filtered, { ns: this.namespace, ackButtons: false });
+            + renderHtml(filtered);
         this.setState('alarms.view', { val: this.showHistory ? histHtml : activeHtml, ack: true });
         this.setState('alarms.viewCompact', {
             val: renderCompact(active, { ns: this.namespace, limit: Number(this.config.compactRows) || 4 }),
@@ -793,6 +840,11 @@ class Stoermeldung extends utils.Adapter {
     async onUnload(callback) {
         try {
             Object.values(this.timers).forEach(t => clearTimeout(t));
+            // offenes Quittierbit nicht stehen lassen
+            for (const oid of Object.keys(this.resetTimers)) {
+                clearTimeout(this.resetTimers[oid]);
+                await this.setForeignStateAsync(oid, { val: false, ack: false });
+            }
             clearTimeout(this.saveTimer);
             await this.saveRecords();
         } finally {
