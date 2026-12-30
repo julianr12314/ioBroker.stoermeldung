@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { addFireClass, currentList, recentList, resetTargets } = require('../lib/alarms');
+const { addFireClass, currentList, recentList, resetTargets, telegramLinks, telegramWait } = require('../lib/alarms');
 const { renderHtml, renderCompact } = require('../lib/render');
 
 const rec = (text, cls, come, gone = 0) => ({ id: text, oid: text, text, cls, className: cls, color: '#e53935', come, gone });
@@ -42,4 +42,19 @@ test('HTML: Text wird maskiert, leere Liste zeigt "Keine Meldungen"', () => {
     assert.match(renderHtml([rec('<b>x', 'x', 1)], { current: true }), /&lt;b&gt;x/);
     assert.match(renderHtml([], { current: true }), /Keine Meldungen/);
     assert.match(renderCompact([1, 2, 3].map(i => rec(`m${i}`, 'x', i)), { limit: 2 }), /m3[\s\S]*m2[\s\S]*\+ 1 weitere/);
+});
+
+test('Telegram nur bei Verbindung: Zuordnung je Instanz, Standard 60 s', () => {
+    const links = telegramLinks([{ oid: ' opcua.0.info.connection ' }, { oid: '' }, null, { oid: 'x.1.info.connection', seconds: 0 }]);
+    assert.deepStrictEqual(links, { 'opcua.0': { oid: 'opcua.0.info.connection', seconds: 60 }, 'x.1': { oid: 'x.1.info.connection', seconds: 0 } });
+    assert.deepStrictEqual(telegramLinks(undefined), {});
+});
+
+test('Telegram nur bei Verbindung: Wartezeit', () => {
+    const link = { oid: 'a.0.info.connection', seconds: 60 };
+    assert.strictEqual(telegramWait(undefined, undefined, 5), 0); // Shelly: keine Verbindung eingetragen
+    assert.strictEqual(telegramWait(link, {}, 5), 0); // unbekannt hält nichts zurück
+    assert.strictEqual(telegramWait(link, { up: false, since: 0 }, 5), Infinity);
+    assert.strictEqual(telegramWait(link, { up: true, since: 1000 }, 31000), 30000);
+    assert.strictEqual(telegramWait(link, { up: true, since: 1000 }, 61000), 0);
 });

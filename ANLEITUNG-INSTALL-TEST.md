@@ -1,8 +1,8 @@
-# Installation und Test (ab Version 0.5.0)
+# Installation und Test (ab Version 0.6.0)
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
-2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.5.1 läuft.
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.6.0 läuft.
 3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
    Die Klasse „Feuer" kommt beim ersten Start dazu.
 4. Instanz-Einstellungen → Reiter „Quittieren": Quittierbit der S7 als Datenpunkt eintragen. Setzt die S7 es selbst zurück, bleibt „Nach ms auf false" auf 0.
@@ -25,6 +25,8 @@
 | 11b | gleiche Seite | mehrere Zeilen markieren, Klasse setzen, „Auf Auswahl anwenden", Speichern; Filter Klasse/Raum und Suche; Datenpunkt per ID hinzufügen; Zeile entfernen | alle Änderungen kommen an, entfernte Datenpunkte werden nicht mehr überwacht |
 | 12a | Admin-Seite „Störmeldungen" → „Auswählen …" | Ordner aufklappen, suchen, mehrere anhaken, Übernehmen; bei den Zusatzwerten „…" | Zeilen erscheinen gelb, schon überwachte sind grau markiert; Wert landet im Feld |
 | 12b | Instanz-Einstellungen → Meldeklassen → Telegram-Empfänger | eine Person und eine Gruppe wählen, Störung auslösen | Nachricht kommt nur bei den Gewählten an; ohne Auswahl bei allen |
+| 13 | Reiter „Telegram bei Verbindung": `opcua.0.info.connection`, 60 s | Verbindung trennen, Meldung während der ersten 60 s nach dem Verbinden auslösen | Visu zeigt sie sofort; Telegram kommt erst nach 60 s und nur, wenn sie noch ansteht |
+| 14 | „Nur wenn" = EN des Melders | EN auf false, Melder meldet nicht OK | keine Meldung; bei EN = true kommt sie nach 3 s |
 | 12 | Adapter neu starten / aktualisieren | – | offene Meldungen und Historie sind noch da |
 
 Fehlt Telegram: im Log nach „Telegram konnte nicht gesendet werden" suchen und die Telegram-Instanz in den Einstellungen prüfen.

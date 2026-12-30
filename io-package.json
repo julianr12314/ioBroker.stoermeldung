@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "news": {
+      "0.6.0": {
+        "en": "Telegram only while the PLC is connected (waiting time after reconnecting), field \"Only if\" per state",
+        "de": "Telegram nur bei Verbindung zur Steuerung (Wartezeit nach dem Wiederverbinden), Feld „Nur wenn“ je Datenpunkt"
+      },
       "0.5.1": {
         "en": "class \"Fire\" is now also added when updating from 0.4.0",
         "de": "Klasse „Feuer“ wird jetzt auch beim Update von 0.4.0 ergänzt"
@@ -158,7 +162,8 @@
     ],
     "telegramInstance": "telegram.0",
     "classesVersion": 0,
-    "ackTargets": []
+    "ackTargets": [],
+    "telegramLinks": []
   },
   "objects": [],
   "instanceObjects": [

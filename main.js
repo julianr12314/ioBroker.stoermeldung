@@ -2,7 +2,11 @@
 
 const utils = require('@iobroker/adapter-core');
 const { renderHtml, renderCompact, renderPopup, renderFilterBar } = require('./lib/render');
-const { addFireClass, currentList, recentList, resetTargets } = require('./lib/alarms');
+const { addFireClass, currentList, instanceOf, recentList, resetTargets, telegramLinks, telegramWait } = require('./lib/alarms');
+
+// Mit "Nur wenn" wird mindestens so viele Sekunden gewartet: Freigabe und Meldebit wechseln in der S7 zusammen,
+// kommen aber nicht gleichzeitig in ioBroker an.
+const ONLY_IF_DELAY = 3;
 
 class Stoermeldung extends utils.Adapter {
     constructor(options) {
@@ -17,6 +21,9 @@ class Stoermeldung extends utils.Adapter {
         this.lastToggle = {}; // oid -> letzter Wert des Toggle-Bits
         this.filter = { cls: '', room: '', period: 'all' };
         this.saveTimer = null;
+        this.links = {}; // Instanz -> { oid, seconds }: Telegram nur bei Verbindung
+        this.conns = {}; // Verbindungs-Datenpunkt -> { up, since }
+        this.pendingTimer = null;
         this.resetTimers = {}; // Quittier-Datenpunkt -> Timer zum Zurücksetzen
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -35,6 +42,8 @@ class Stoermeldung extends utils.Adapter {
             native: {},
         });
         this.records = await this.loadRecords();
+
+        await this.loadLinks();
 
         // Alle Objekte mit aktivierter Custom-Konfiguration einlesen
         const view = await this.getObjectViewAsync('system', 'custom', {});
@@ -77,6 +86,7 @@ class Stoermeldung extends utils.Adapter {
                 this.closeRecord(rec.oid);
             }
         }
+        this.sendPending();
         this.publish();
         this.log.info(`${Object.keys(this.watched).length} Datenpunkte werden überwacht`);
     }
@@ -192,7 +202,7 @@ class Stoermeldung extends utils.Adapter {
     // Zusatzwerte {1} und {2} (Datenpunkt im Zahnrad gewählt). Alte Schreibweise {datenpunkt.id} bleibt lesbar.
     refs(oid) {
         const cfg = this.watched[oid] || {};
-        const out = [cfg.v1Oid, cfg.v2Oid].filter(Boolean);
+        const out = [cfg.v1Oid, cfg.v2Oid, cfg.onlyOid].filter(Boolean);
         String(cfg.text || '').replace(/\{([A-Za-z0-9_.\-]+)(?::(\d+))?\}/g, (m, ref) => {
             if (ref !== '1' && ref !== '2') {
                 out.push(ref);
@@ -272,7 +282,9 @@ class Stoermeldung extends utils.Adapter {
             this.watched[oid] = cfg;
         } else if (this.watched[oid]) {
             delete this.watched[oid];
-            this.unsubscribeForeignStates(oid);
+            if (!this.refSubscribed[oid] && !this.conns[oid]) {
+                this.unsubscribeForeignStates(oid);
+            }
             clearTimeout(this.timers[oid]);
             delete this.timers[oid];
             this.closeRecord(oid);
@@ -298,6 +310,7 @@ class Stoermeldung extends utils.Adapter {
         }
         const cfg = obj && obj.common && obj.common.custom && obj.common.custom[this.namespace];
         const wasWatched = !!this.watched[id];
+        const before = JSON.stringify(this.watched[id]);
         this.applyCustom(id, cfg);
         if (this.watched[id]) {
             await this.loadMeta(id);
@@ -310,6 +323,17 @@ class Stoermeldung extends utils.Adapter {
                 this.evaluate(id, s.val, true);
                 this.publish();
             }
+        } else if (this.watched[id] && JSON.stringify(this.watched[id]) !== before) {
+            await this.reevaluate(id); // geänderte Einstellungen gelten sofort
+        }
+    }
+
+    // Mit dem aktuellen Wert neu auswerten (Einstellung oder "Nur wenn" hat sich geändert)
+    async reevaluate(oid) {
+        const s = await this.getForeignStateAsync(oid);
+        if (s && this.watched[oid]) {
+            this.evaluate(oid, s.val, this.watched[oid].condition === 'toggle');
+            this.publish();
         }
     }
 
@@ -359,8 +383,19 @@ class Stoermeldung extends utils.Adapter {
             }
             return;
         }
+        if (this.conns[id]) {
+            this.onConnection(id, state);
+        }
         if (this.refSubscribed[id] || this.watched[id]) {
+            const old = this.values[id];
             this.values[id] = state.val;
+            if (this.refSubscribed[id] && this.isTrue(old) !== this.isTrue(state.val)) {
+                for (const oid of Object.keys(this.watched)) {
+                    if (oid !== id && this.watched[oid].onlyOid === id) {
+                        this.reevaluate(oid).catch(e => this.log.warn(`${oid}: ${e.message}`));
+                    }
+                }
+            }
         }
         if (this.watched[id]) {
             this.evaluate(id, state.val, false);
@@ -399,12 +434,19 @@ class Stoermeldung extends utils.Adapter {
         }
     }
 
+    // "Nur wenn": Meldung nur, wenn der angegebene Datenpunkt true ist. Fehlt sein Wert, wird gemeldet.
+    allowed(cfg) {
+        const v = cfg.onlyOid ? this.values[cfg.onlyOid] : undefined;
+        return v === undefined || v === null || this.isTrue(v);
+    }
+
     activeRecord(oid) {
         return this.records.find(r => r.oid === oid && !r.gone);
     }
 
     markGone(rec) {
         rec.gone = Date.now();
+        delete rec.telegramPending;
         const vals = this.extraValues(rec.oid);
         if (vals.length) {
             rec.valuesGone = vals;
@@ -414,6 +456,12 @@ class Stoermeldung extends utils.Adapter {
     evaluate(oid, value, initial) {
         const cfg = this.watched[oid];
         if (!cfg) {
+            return;
+        }
+        if (!this.allowed(cfg)) {
+            clearTimeout(this.timers[oid]);
+            delete this.timers[oid];
+            this.closeRecord(oid);
             return;
         }
         if (cfg.condition === 'toggle') {
@@ -437,12 +485,13 @@ class Stoermeldung extends utils.Adapter {
             if (active || this.timers[oid]) {
                 return;
             }
-            const delay = Number(cfg.delay) || 0;
+            const delay = Math.max(Number(cfg.delay) || 0, cfg.onlyOid ? ONLY_IF_DELAY : 0);
             if (delay > 0 && !initial) {
                 this.timers[oid] = setTimeout(async () => {
                     delete this.timers[oid];
                     const s = await this.getForeignStateAsync(oid);
-                    if (s && this.watched[oid] && this.conditionMet(this.watched[oid], s.val)) {
+                    const now = this.watched[oid];
+                    if (s && now && !this.activeRecord(oid) && this.allowed(now) && this.conditionMet(now, s.val)) {
                         this.createRecord(oid);
                         this.publish();
                     }
@@ -528,6 +577,14 @@ class Stoermeldung extends utils.Adapter {
         if (mode === 'never' || (mode === 'class' && !cls.telegram)) {
             return;
         }
+        // Ohne (frische) Verbindung warten. Die Verbindungsüberwachung selbst meldet immer sofort.
+        const link = this.links[instanceOf(rec.oid)];
+        if (cfg.condition !== 'toggle' && telegramWait(link, link && this.conns[link.oid], Date.now()) > 0) {
+            this.log.info(`Telegram wartet auf die Verbindung (${link.oid}): ${rec.text}`);
+            rec.telegramPending = true;
+            this.sendPending();
+            return;
+        }
         const where = [rec.room, rec.func].filter(Boolean).join(' / ');
         const text = `${rec.className}: ${rec.text}${where ? ` (${where})` : ''}`;
         const inst = this.config.telegramInstance || 'telegram.0';
@@ -547,6 +604,58 @@ class Stoermeldung extends utils.Adapter {
             }
         } catch (e) {
             this.log.warn(`Telegram konnte nicht gesendet werden: ${e.message}`);
+        }
+    }
+
+    // ---- Telegram nur bei Verbindung ----
+
+    async loadLinks() {
+        this.links = telegramLinks(this.config.telegramLinks);
+        for (const { oid } of Object.values(this.links)) {
+            const s = await this.getForeignStateAsync(oid);
+            if (!s) {
+                this.log.warn(`Telegram nur bei Verbindung: ${oid} hat keinen Wert, Telegram wird bis dahin nicht zurückgehalten`);
+            }
+            this.conns[oid] = s ? { up: this.isTrue(s.val), since: s.lc || 0 } : {};
+            this.subscribeForeignStates(oid);
+        }
+    }
+
+    onConnection(oid, state) {
+        const conn = this.conns[oid];
+        const up = this.isTrue(state.val);
+        if (conn.up === up) {
+            return;
+        }
+        this.conns[oid] = { up, since: Date.now() };
+        this.sendPending();
+    }
+
+    // Zurückgehaltene Nachrichten: senden, wenn die Meldung nach der Wartezeit noch ansteht
+    sendPending() {
+        clearTimeout(this.pendingTimer);
+        let next = Infinity;
+        for (const rec of this.records) {
+            if (rec.gone || !rec.telegramPending) {
+                continue;
+            }
+            const link = this.links[instanceOf(rec.oid)];
+            const wait = telegramWait(link, link && this.conns[link.oid], Date.now());
+            if (wait > 0) {
+                next = Math.min(next, wait);
+                continue;
+            }
+            delete rec.telegramPending;
+            const cfg = this.watched[rec.oid];
+            if (cfg) {
+                this.notifyTelegram(rec, cfg, this.getClass(cfg.class));
+            }
+        }
+        if (next !== Infinity) {
+            this.pendingTimer = setTimeout(() => {
+                this.sendPending();
+                this.publish();
+            }, next);
         }
     }
 
@@ -701,7 +810,7 @@ class Stoermeldung extends utils.Adapter {
     rowToCfg(row) {
         const cfg = {};
         for (const k of ['enabled', 'text', 'class', 'condition', 'limit', 'hyst', 'delay', 'toggleTimeout', 'telegram',
-            'v1Oid', 'v1Unit', 'v1Dec', 'v2Oid', 'v2Unit', 'v2Dec']) {
+            'onlyOid', 'v1Oid', 'v1Unit', 'v1Dec', 'v2Oid', 'v2Unit', 'v2Dec']) {
             if (row[k] !== undefined && row[k] !== null && row[k] !== '') {
                 cfg[k] = row[k];
             }
@@ -846,6 +955,7 @@ class Stoermeldung extends utils.Adapter {
                 await this.setForeignStateAsync(oid, { val: false, ack: false });
             }
             clearTimeout(this.saveTimer);
+            clearTimeout(this.pendingTimer);
             await this.saveRecords();
         } finally {
             callback();

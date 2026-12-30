@@ -40,6 +40,9 @@ Zahnrad und Admin-Seite zeigen immer dasselbe, es gibt nur eine Konfiguration.
 Aktiv → Gegangen (nur noch in der Historie). Ob ein Fehler bis zum Quittieren ansteht, entscheidet die Steuerung.
 Quittieren setzt die Datenpunkte aus dem Reiter „Quittieren" auf true; aktive Meldungen bleiben stehen, bis die Steuerung sie zurücknimmt.
 
+Telegram nur bei Verbindung: Im gleichnamigen Reiter eingetragene Instanzen (z. B. `opcua.0.info.connection`) senden erst, wenn die Verbindung seit der Wartezeit steht.
+„Nur wenn" je Datenpunkt: Meldung nur, wenn ein zweiter Datenpunkt (z. B. EN) true ist.
+
 ## Datenpunkte (`stoermeldung.0.alarms.*`)
 `html` (aktive Liste), `htmlHistory`, `active`/`history` (JSON), `count`, `unackCount`, `anyActive`, `anyUnacked`,
 `ack` (Meldungs-ID schreiben), `ackAll` (Button), `clearHistory` (Button).

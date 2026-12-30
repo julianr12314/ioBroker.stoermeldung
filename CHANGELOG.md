@@ -2,6 +2,14 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.6.0 – 2026-12-30
+- Neu: Reiter „Telegram bei Verbindung". Meldungen der dort eingetragenen Instanzen (z. B. `opcua.0.info.connection`) gehen nur per Telegram raus, wenn die Verbindung steht.
+  Nach dem Wiederverbinden wartet der Adapter (Standard 60 s) und sendet nur, was dann noch ansteht. Die Visu zeigt Meldungen weiter sofort. „Verbindung (Toggle-Bit)" meldet immer.
+- Neu: Feld „Nur wenn" je Datenpunkt (Zahnrad und Admin-Seite „Störmeldungen", aufklappen), z. B. EN eines Rauchmelders. Solche Meldungen kommen frühestens nach 3 s,
+  weil Freigabe und Meldebit nicht gleichzeitig ankommen. Hat der Datenpunkt keinen Wert, wird gemeldet.
+- Geändert: Geänderte Einstellungen eines überwachten Datenpunkts gelten sofort, nicht erst beim nächsten Wertwechsel.
+- Vorhandene Einstellungen und die Historie bleiben unverändert; ohne Eintrag verhält sich Telegram wie bisher.
+
 ## 0.5.1 – 2026-12-30
 - Behoben: Beim Update von 0.4.0 fehlte die Klasse „Feuer". ioBroker ergänzt neue Einstellungen beim Update mit ihrem Standardwert, dadurch galt die einmalige Ergänzung
   schon als erledigt. Sie wird jetzt beim nächsten Start nachgeholt.

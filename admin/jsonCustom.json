@@ -120,6 +120,15 @@
       "xs": 12,
       "sm": 6
     },
+    "onlyOid": {
+      "type": "objectId",
+      "label": "Nur wenn dieser Datenpunkt true ist (leer = immer)",
+      "help": "Zum Beispiel EN eines Rauchmelders. Meldungen kommen dann frühestens nach 3 Sekunden.",
+      "hidden": "!data.enabled",
+      "xs": 12,
+      "sm": 6,
+      "newLine": true
+    },
     "v1Oid": {
       "type": "objectId",
       "label": "Zusatzwert {1}: Datenpunkt",
