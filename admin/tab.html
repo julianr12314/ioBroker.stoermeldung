@@ -137,7 +137,7 @@
       var dis = r.removed ? ' disabled' : '';
       html += '<tr class="' + cls + '" data-i="' + i + '">'
         + '<td><input type="checkbox" data-f="sel"' + (r.sel ? ' checked' : '') + '></td>'
-        + '<td><button data-f="open" title="Zusatzwerte">' + (r.open ? '▾' : '▸') + '</button></td>'
+        + '<td><button data-f="open" title="Nur wenn, Zusatzwerte">' + (r.open ? '▾' : '▸') + '</button></td>'
         + '<td><input type="checkbox" data-f="enabled"' + (c.enabled !== false ? ' checked' : '') + dis + '></td>'
         + '<td class="oid"><b>' + esc(r.oid) + '</b><br><span class="small">' + esc([r.name !== r.oid ? r.name : '', r.room, r.func].filter(Boolean).join(' · ')) + '</span></td>'
         + '<td><input type="text" data-f="text" value="' + esc(c.text) + '" placeholder="(Name des Datenpunkts)"' + dis + '></td>'
@@ -150,6 +150,8 @@
         + '</tr>';
       if (r.open) {
         html += '<tr class="extra x" data-i="' + i + '"><td></td><td></td><td colspan="9">'
+          + 'Nur wenn true: <input type="text" data-f="onlyOid" value="' + esc(c.onlyOid) + '" placeholder="Datenpunkt-ID (leer = immer)"' + dis + '> <button data-f="pick3"' + dis + '>…</button> '
+          + '<span class="small">z. B. EN eines Rauchmelders</span><br>'
           + 'Zusatzwert {1}: <input type="text" data-f="v1Oid" value="' + esc(c.v1Oid) + '" placeholder="Datenpunkt-ID"' + dis + '> <button data-f="pick1"' + dis + '>…</button> '
           + 'Einheit <input type="text" class="u" data-f="v1Unit" value="' + esc(c.v1Unit) + '"' + dis + '> '
           + 'Stellen <input type="number" data-f="v1Dec" min="0" max="6" value="' + esc(c.v1Dec) + '"' + dis + '>'
@@ -194,9 +196,9 @@
     var f = b.getAttribute('data-f');
     var r = rows[Number(b.closest('tr').getAttribute('data-i'))];
     if (f === 'open') { r.open = !r.open; render(); return; }
-    if (f === 'pick1' || f === 'pick2') {
-      var key = f === 'pick1' ? 'v1Oid' : 'v2Oid';
-      openPicker('Zusatzwert wählen', false, function (ids) { if (ids[0]) { r.cfg[key] = ids[0]; render(); } });
+    if (f === 'pick1' || f === 'pick2' || f === 'pick3') {
+      var key = { pick1: 'v1Oid', pick2: 'v2Oid', pick3: 'onlyOid' }[f];
+      openPicker(f === 'pick3' ? 'Nur wenn: Datenpunkt wählen' : 'Zusatzwert wählen', false, function (ids) { if (ids[0]) { r.cfg[key] = ids[0]; render(); } });
     }
   });
   ['search', 'fClass', 'fRoom'].forEach(function (id) { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
