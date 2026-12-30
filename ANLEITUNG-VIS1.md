@@ -1,7 +1,7 @@
 # VIS 1: Meldeliste einrichten (Kompaktansicht + Popup)
 
 Ergebnis: Auf deiner Hauptseite steht eine kleine Liste mit den neuesten Meldungen (Standard 4) und ein Button
-„Alle anzeigen". Der Button öffnet die volle Liste als Dialog (Popup) mit „Alle quittieren" und dem Umschalter
+„Alle anzeigen". Der Button öffnet die volle Liste als Dialog (Popup) mit „Quittieren" und dem Umschalter
 Aktuell/Historie. Das Popup bleibt beim Quittieren offen.
 
 Voraussetzung: Adapter ab **0.1.8** installiert, Instanz läuft (`stoermeldung.0`), und das VIS-1-Widgetset **jqui** ist
@@ -38,8 +38,8 @@ Danach weiter mit Schritt 1.
 - Klassen, Farben, Historienlänge: ebenfalls dort (siehe README).
 
 ## 4. Bedienung
-- Zeile anklicken (unquittierte sind kräftig gefärbt) = diese Meldung quittieren.
-- Im Popup: **Alle quittieren**, **Historie anzeigen / Aktuelle Meldungen anzeigen**; Schließen mit dem X des Dialogs.
+- Die Liste zeigt nur aktive Meldungen; gegangene stehen in der Historie.
+- Im Popup: **Quittieren** (schickt die Quittierbits an die Steuerung), **Historie anzeigen / Aktuelle Meldungen anzeigen**; Schließen mit dem X des Dialogs.
 - Unter der Kompaktliste steht „+ n weitere", wenn mehr aktive Meldungen da sind.
 
 ## Fehlersuche

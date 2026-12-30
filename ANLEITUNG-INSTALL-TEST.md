@@ -1,17 +1,19 @@
-# Installation und Test (ab Version 0.4.0)
+# Installation und Test (ab Version 0.5.0)
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
-2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.3.0 läuft.
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.5.0 läuft.
 3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
+   Die Klasse „Feuer" kommt beim ersten Start dazu.
+4. Instanz-Einstellungen → Reiter „Quittieren": Quittierbit der S7 als Datenpunkt eintragen. Setzt die S7 es selbst zurück, bleibt „Nach ms auf false" auf 0.
    Für Telegram musst du bei den Klassen den Haken „Telegram" selbst setzen.
 
 ## Testplan (mit einem Test-Datenpunkt, z. B. `0_userdata.0.Test_Stoerung`)
 | # | Einstellung am Datenpunkt | Aktion | Erwartung |
 |---|---|---|---|
 | 1 | aktiv, Meldetext leer, Klasse Störung, Bedingung true | Wert auf true | Meldung „kommend" mit dem Namen des Datenpunkts; Raum/Funktion in den Spalten |
-| 2 | wie 1 | Wert auf false | Status „Gegangen" (kräftig gefärbt bis quittiert) |
-| 3 | Klasse mit Quittierpflicht | Zeile anklicken / „Alle quittieren" | quittiert, nach „Gegangen + quittiert" nur noch in der Historie |
+| 2 | wie 1 | Wert auf false | Meldung verschwindet aus der aktiven Liste und steht mit Beginn und Ende in der Historie |
+| 3 | Reiter „Quittieren" mit Quittierbit | bei anstehender Meldung „Quittieren" | das Bit wird true, die Meldung bleibt stehen, solange ihr Datenpunkt ansteht |
 | 4 | Zusatzwert {1} = Füllstand-Datenpunkt, Meldetext `Störung Füllstand {1}` | Füllstand 50, Störung auslösen, Füllstand 20, Störung beenden | Text „Störung Füllstand 50 %"; Historie „Werte: 50 % → 20 %" |
 | 5 | Zusatzwert mit Werteliste (z. B. Betriebsart) | auslösen | Text statt Zahl (aus `common.states`); ohne Liste der Rohwert; nicht lesbar „?" |
 | 6 | Bedingung > 80, „Geht bei" 70 | Wert 85 → 75 → 69 | kommt bei 85, bleibt bei 75, geht bei 69 |
