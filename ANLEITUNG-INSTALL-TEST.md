@@ -1,8 +1,8 @@
-# Installation und Test (ab Version 0.6.0)
+# Installation und Test (ab Version 0.6.1)
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
-2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.6.0 läuft.
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.6.1 läuft.
 3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
    Die Klasse „Feuer" kommt beim ersten Start dazu.
 4. Instanz-Einstellungen → Reiter „Quittieren": Quittierbit der S7 als Datenpunkt eintragen. Setzt die S7 es selbst zurück, bleibt „Nach ms auf false" auf 0.
@@ -27,6 +27,8 @@
 | 12b | Instanz-Einstellungen → Meldeklassen → Telegram-Empfänger | eine Person und eine Gruppe wählen, Störung auslösen | Nachricht kommt nur bei den Gewählten an; ohne Auswahl bei allen |
 | 13 | Reiter „Telegram bei Verbindung": `opcua.0.info.connection`, 60 s | Verbindung trennen, Meldung während der ersten 60 s nach dem Verbinden auslösen | Visu zeigt sie sofort; Telegram kommt erst nach 60 s und nur, wenn sie noch ansteht |
 | 14 | „Nur wenn" = EN des Melders | EN auf false, Melder meldet nicht OK | keine Meldung; bei EN = true kommt sie nach 3 s |
+| 15 | Klasse mit Telegram | Instanz `telegram.0` anhalten, Meldung auslösen, Instanz wieder starten | Nachricht kommt nach spätestens 5 min einmal, mit „Verspätet gesendet, gekommen …", wenn sie über 1 min alt ist |
+| 16 | Bedingung false | Datenpunkt leer (null) setzen, danach auf false | bei null passiert nichts, bei false kommt die Meldung |
 | 12 | Adapter neu starten / aktualisieren | – | offene Meldungen und Historie sind noch da |
 
 Fehlt Telegram: im Log nach „Telegram konnte nicht gesendet werden" suchen und die Telegram-Instanz in den Einstellungen prüfen.

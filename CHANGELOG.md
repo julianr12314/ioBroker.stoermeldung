@@ -2,6 +2,18 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.6.1 – 2026-12-30
+- Behoben: Ein leerer Wert (null, z. B. nach dem Wiederverbinden mit der S7) galt als false und konnte einen falschen Feueralarm auslösen. Leere Werte zählen jetzt als
+  „unverändert", egal aus welchem Adapter sie kommen; es gilt der letzte gültige Wert. Ein gültiges „nicht OK" löst weiter sofort aus.
+- Behoben: Telegram-Nachrichten gingen verloren, wenn die Telegram-Instanz gerade nicht lief. Der Adapter wartet jetzt auf ihre Bestätigung und wiederholt bis zu 24 Stunden lang
+  (alle 15 s bis 5 min, auch über einen Neustart hinweg). Verspätete Nachrichten nennen die Zeit, zu der die Meldung kam. Im seltenen Fall, dass nur die Bestätigung
+  verloren geht, kommt eine Nachricht doppelt.
+- Behoben: Ein Alarm bei stehender Verbindung wurde zurückgehalten, wenn die Verbindung innerhalb von 3 s danach abbrach. Er wird jetzt gesendet.
+- Geändert: Meldungen auf `<Instanz>.info.*` warten nicht auf die Verbindung dieser Instanz, sie beschreiben sie ja selbst.
+- Geändert: Datenpunkte und Historie-Datei werden nur noch bei Änderungen geschrieben, nicht mehr bei jedem Wechsel des Toggle-Bits (vorher etwa 13 Datenpunkte pro Sekunde).
+- Behoben: Bei schneller Folge von Änderungen wurde das Speichern der Historie immer weiter aufgeschoben.
+- Vorhandene Einstellungen und die Historie bleiben unverändert.
+
 ## 0.6.0 – 2026-12-30
 - Neu: Reiter „Telegram bei Verbindung". Meldungen der dort eingetragenen Instanzen (z. B. `opcua.0.info.connection`) gehen nur per Telegram raus, wenn die Verbindung steht.
   Nach dem Wiederverbinden wartet der Adapter (Standard 60 s) und sendet nur, was dann noch ansteht. Die Visu zeigt Meldungen weiter sofort. „Verbindung (Toggle-Bit)" meldet immer.

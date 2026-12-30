@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "news": {
+      "0.6.1": {
+        "en": "Empty values no longer raise false alarms, telegram messages are repeated until confirmed, output and history file are only written on changes",
+        "de": "Leere Werte lösen keinen falschen Alarm mehr aus, Telegram-Nachrichten werden bis zur Bestätigung wiederholt, Ausgabe und Historie werden nur bei Änderungen geschrieben"
+      },
       "0.6.0": {
         "en": "Telegram only while the PLC is connected (waiting time after reconnecting), field \"Only if\" per state",
         "de": "Telegram nur bei Verbindung zur Steuerung (Wartezeit nach dem Wiederverbinden), Feld „Nur wenn“ je Datenpunkt"

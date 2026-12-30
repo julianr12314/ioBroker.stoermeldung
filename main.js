@@ -7,6 +7,10 @@ const { addFireClass, currentList, instanceOf, recentList, resetTargets, telegra
 // Mit "Nur wenn" wird mindestens so viele Sekunden gewartet: Freigabe und Meldebit wechseln in der S7 zusammen,
 // kommen aber nicht gleichzeitig in ioBroker an.
 const ONLY_IF_DELAY = 3;
+/** Telegram: so lange auf die Bestätigung warten, danach in wachsendem Abstand wiederholen, höchstens einen Tag lang (ms) */
+const TG = { answer: 30000, retryMin: 15000, retryMax: 300000, maxAge: 24 * 3600000 };
+
+const isEmpty = v => v === null || v === undefined;
 
 class Stoermeldung extends utils.Adapter {
     constructor(options) {
@@ -24,6 +28,14 @@ class Stoermeldung extends utils.Adapter {
         this.links = {}; // Instanz -> { oid, seconds }: Telegram nur bei Verbindung
         this.conns = {}; // Verbindungs-Datenpunkt -> { up, since }
         this.pendingTimer = null;
+        this.direct = {}; // oid -> true: Alarm kam bei stehender Verbindung, Telegram wartet nicht mehr
+        this.outTimer = null; // nächster Versuch für nicht bestätigte Telegram-Nachrichten
+        this.tg = { ...TG };
+        this.outDelay = this.tg.retryMin;
+        this.outBusy = {}; // "Meldung|Empfänger" -> Nachricht ist unterwegs
+        this.dirty = false; // Meldungen haben sich seit der letzten Ausgabe geändert
+        this.unsaved = false; // ... seit dem letzten Speichern
+        this.dayTimer = null;
         this.resetTimers = {}; // Quittier-Datenpunkt -> Timer zum Zurücksetzen
         this.on('ready', () => this.onReady());
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -75,7 +87,10 @@ class Stoermeldung extends utils.Adapter {
         for (const oid of Object.keys(this.watched)) {
             const s = await this.getForeignStateAsync(oid);
             if (s) {
-                this.evaluate(oid, s.val, true);
+                if (!isEmpty(s.val)) {
+                    this.values[oid] = s.val;
+                    this.evaluate(oid, s.val, true);
+                }
             } else if (!(await this.getForeignObjectAsync(oid))) {
                 this.closeRecord(oid); // Datenpunkt gibt es nicht mehr
             }
@@ -87,7 +102,11 @@ class Stoermeldung extends utils.Adapter {
             }
         }
         this.sendPending();
+        this.touch();
         this.publish();
+        this.sendOpen();
+        // Der Zeitraum "Heute" im Verlauf ändert sich auch ohne neue Meldung
+        this.dayTimer = setInterval(() => this.filter.period !== 'all' && this.publish(), 600000);
         this.log.info(`${Object.keys(this.watched).length} Datenpunkte werden überwacht`);
     }
 
@@ -121,6 +140,7 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async saveRecords() {
+        this.unsaved = false;
         const json = JSON.stringify({ version: 1, records: this.records });
         try {
             if (this.lastSaved) {
@@ -129,6 +149,7 @@ class Stoermeldung extends utils.Adapter {
             await this.writeFileAsync(`${this.namespace}.data`, 'history.json', json);
             this.lastSaved = json;
         } catch (e) {
+            this.unsaved = true; // beim nächsten Mal wieder versuchen
             this.log.warn(`Historie konnte nicht in Datei gespeichert werden: ${e.message}`);
         }
         this.setState('alarms.history', { val: JSON.stringify(this.records), ack: true });
@@ -268,7 +289,9 @@ class Stoermeldung extends utils.Adapter {
                 this.subscribeForeignStates(ref);
             }
             const st = await this.getForeignStateAsync(ref);
-            this.values[ref] = st ? st.val : undefined;
+            if (st && !isEmpty(st.val)) {
+                this.values[ref] = st.val;
+            }
             const obj = await this.getForeignObjectAsync(ref);
             this.extraInfo[ref] = { states: obj && obj.common && obj.common.states, unit: obj && obj.common && obj.common.unit };
         }
@@ -315,14 +338,15 @@ class Stoermeldung extends utils.Adapter {
         if (this.watched[id]) {
             await this.loadMeta(id);
         } else if (wasWatched) {
-            this.publish();
+            this.publishChanges();
         }
         if (this.watched[id] && !wasWatched) {
             const s = await this.getForeignStateAsync(id);
-            if (s) {
+            if (s && !isEmpty(s.val)) {
+                this.values[id] = s.val;
                 this.evaluate(id, s.val, true);
-                this.publish();
             }
+            this.publishChanges();
         } else if (this.watched[id] && JSON.stringify(this.watched[id]) !== before) {
             await this.reevaluate(id); // geänderte Einstellungen gelten sofort
         }
@@ -331,9 +355,10 @@ class Stoermeldung extends utils.Adapter {
     // Mit dem aktuellen Wert neu auswerten (Einstellung oder "Nur wenn" hat sich geändert)
     async reevaluate(oid) {
         const s = await this.getForeignStateAsync(oid);
-        if (s && this.watched[oid]) {
-            this.evaluate(oid, s.val, this.watched[oid].condition === 'toggle');
-            this.publish();
+        const val = s && !isEmpty(s.val) ? s.val : this.values[oid];
+        if (!isEmpty(val) && this.watched[oid]) {
+            this.evaluate(oid, val, this.watched[oid].condition === 'toggle');
+            this.publishChanges();
         }
     }
 
@@ -379,6 +404,7 @@ class Stoermeldung extends utils.Adapter {
         if (id === `${this.namespace}.alarms.clearHistory`) {
             if (!state.ack) {
                 this.records = this.records.filter(r => !this.isDone(r));
+                this.touch();
                 this.publish();
             }
             return;
@@ -386,10 +412,16 @@ class Stoermeldung extends utils.Adapter {
         if (this.conns[id]) {
             this.onConnection(id, state);
         }
+        // Ein leerer Wert (z. B. kurz nach dem Wiederverbinden) ist keine Aussage: der letzte gilt weiter.
+        // Sonst würde aus "nicht lesbar" ein "nicht OK" und damit ein falscher Feueralarm.
+        if (isEmpty(state.val)) {
+            return;
+        }
         if (this.refSubscribed[id] || this.watched[id]) {
             const old = this.values[id];
             this.values[id] = state.val;
-            if (this.refSubscribed[id] && this.isTrue(old) !== this.isTrue(state.val)) {
+            // "noch kein Wert" gilt bei "Nur wenn" als erlaubt, deshalb zählt auch der erste Wert als Wechsel
+            if (this.refSubscribed[id] && (isEmpty(old) || this.isTrue(old) !== this.isTrue(state.val))) {
                 for (const oid of Object.keys(this.watched)) {
                     if (oid !== id && this.watched[oid].onlyOid === id) {
                         this.reevaluate(oid).catch(e => this.log.warn(`${oid}: ${e.message}`));
@@ -399,7 +431,7 @@ class Stoermeldung extends utils.Adapter {
         }
         if (this.watched[id]) {
             this.evaluate(id, state.val, false);
-            this.publish();
+            this.publishChanges();
         }
     }
 
@@ -447,6 +479,7 @@ class Stoermeldung extends utils.Adapter {
     markGone(rec) {
         rec.gone = Date.now();
         delete rec.telegramPending;
+        this.touch();
         const vals = this.extraValues(rec.oid);
         if (vals.length) {
             rec.valuesGone = vals;
@@ -487,16 +520,20 @@ class Stoermeldung extends utils.Adapter {
             }
             const delay = Math.max(Number(cfg.delay) || 0, cfg.onlyOid ? ONLY_IF_DELAY : 0);
             if (delay > 0 && !initial) {
-                this.timers[oid] = setTimeout(async () => {
+                // Kam der Alarm über eine stehende Verbindung, ist er echt, auch wenn sie gleich danach abbricht
+                this.direct[oid] = this.linkWait(oid) === 0;
+                this.timers[oid] = setTimeout(() => {
                     delete this.timers[oid];
-                    const s = await this.getForeignStateAsync(oid);
                     const now = this.watched[oid];
-                    if (s && now && !this.activeRecord(oid) && this.allowed(now) && this.conditionMet(now, s.val)) {
+                    // this.values hält den letzten gültigen Wert
+                    if (now && !this.activeRecord(oid) && this.allowed(now) && this.conditionMet(now, this.values[oid])) {
                         this.createRecord(oid);
-                        this.publish();
+                        this.publishChanges();
                     }
+                    delete this.direct[oid];
                 }, delay * 1000);
             } else {
+                delete this.direct[oid];
                 this.createRecord(oid);
             }
         } else {
@@ -527,7 +564,7 @@ class Stoermeldung extends utils.Adapter {
             delete this.timers[oid];
             if (this.watched[oid] && !this.activeRecord(oid)) {
                 this.createRecord(oid);
-                this.publish();
+                this.publishChanges();
             }
         }, secs * 1000);
     }
@@ -556,6 +593,7 @@ class Stoermeldung extends utils.Adapter {
             come: now,
             gone: 0,
         });
+        this.touch();
         this.notifyTelegram(this.records[0], cfg, cls);
         const max = Number(this.config.maxHistory) || 1000;
         while (this.records.length > max) {
@@ -578,36 +616,134 @@ class Stoermeldung extends utils.Adapter {
             return;
         }
         // Ohne (frische) Verbindung warten. Die Verbindungsüberwachung selbst meldet immer sofort.
-        const link = this.links[instanceOf(rec.oid)];
-        if (cfg.condition !== 'toggle' && telegramWait(link, link && this.conns[link.oid], Date.now()) > 0) {
-            this.log.info(`Telegram wartet auf die Verbindung (${link.oid}): ${rec.text}`);
+        if (cfg.condition !== 'toggle' && !this.direct[rec.oid] && this.linkWait(rec.oid) > 0) {
+            this.log.info(`Telegram wartet auf die Verbindung (${this.links[instanceOf(rec.oid)].oid}): ${rec.text}`);
             rec.telegramPending = true;
             this.sendPending();
             return;
         }
+        // Empfänger je Klasse (Chat-IDs von Personen und Gruppen); ohne Auswahl ('') geht die Nachricht an alle
+        let to = cls.recipients;
+        if (typeof to === 'string') {
+            to = to.split(/[,;\s]+/);
+        }
+        to = (Array.isArray(to) ? to : []).map(x => String(x).trim()).filter(Boolean);
+        rec.telegramOpen = to.length ? to : ['']; // bleibt stehen, bis die Telegram-Instanz bestätigt
+        this.touch();
+        this.sendOpen();
+    }
+
+    telegramText(rec) {
         const where = [rec.room, rec.func].filter(Boolean).join(' / ');
         const text = `${rec.className}: ${rec.text}${where ? ` (${where})` : ''}`;
-        const inst = this.config.telegramInstance || 'telegram.0';
-        // Empfänger je Klasse (Chat-IDs von Personen und Gruppen); ohne Auswahl geht die Nachricht an alle
-        let rec_ = cls.recipients;
-        if (typeof rec_ === 'string') {
-            rec_ = rec_.split(/[,;\s]+/);
+        if (Date.now() - rec.come < 60000) {
+            return text;
         }
-        rec_ = (Array.isArray(rec_) ? rec_ : []).map(x => String(x).trim()).filter(Boolean);
-        try {
-            if (!rec_.length) {
-                this.sendTo(inst, 'send', { text });
-            } else {
-                for (const chatId of rec_) {
-                    this.sendTo(inst, 'send', { text, chatId });
+        const time = ts => new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        return `${text}\nVerspätet gesendet, gekommen ${time(rec.come)}${rec.gone ? `, gegangen ${time(rec.gone)}` : ', steht noch an'}`;
+    }
+
+    /**
+     * Nicht bestätigte Telegram-Nachrichten senden. Läuft die Instanz nicht oder bestätigt sie nicht, wird
+     * wiederholt, auch nach einem Neustart des Adapters. Dass Telegram selbst nicht erreichbar ist, fängt der
+     * Telegram-Adapter ab (eigene Warteschlange). Lieber einmal doppelt als gar nicht.
+     */
+    sendOpen() {
+        this.trySendOpen().catch(e => {
+            this.log.warn(`Telegram konnte nicht gesendet werden: ${e.message}`);
+            this.retryOpen();
+        });
+    }
+
+    async trySendOpen() {
+        const inst = this.config.telegramInstance || 'telegram.0';
+        const open = [];
+        for (const rec of this.records) {
+            if (!rec.telegramOpen) {
+                continue;
+            }
+            if (Date.now() - rec.come > this.tg.maxAge) {
+                this.log.warn(`Telegram nach einem Tag aufgegeben: ${rec.text}`);
+                delete rec.telegramOpen;
+                this.touch();
+                continue;
+            }
+            for (const chatId of rec.telegramOpen) {
+                if (!this.outBusy[`${rec.id}|${chatId}`]) {
+                    open.push({ rec, chatId, key: `${rec.id}|${chatId}` });
                 }
             }
+        }
+        if (!open.length) {
+            this.publishChanges();
+            return;
+        }
+        open.forEach(o => (this.outBusy[o.key] = true));
+        let alive;
+        try {
+            alive = await this.getForeignStateAsync(`system.adapter.${inst}.alive`);
         } catch (e) {
-            this.log.warn(`Telegram konnte nicht gesendet werden: ${e.message}`);
+            open.forEach(o => delete this.outBusy[o.key]);
+            throw e;
+        }
+        if (!alive || !alive.val) {
+            // an eine gestoppte Instanz gesendet, ginge die Nachricht verloren
+            open.forEach(o => delete this.outBusy[o.key]);
+            this.retryOpen(`${inst} läuft nicht`);
+            return;
+        }
+        for (const { rec, chatId, key } of open) {
+            let answered = false;
+            const done = ok => {
+                if (answered) {
+                    return;
+                }
+                answered = true;
+                clearTimeout(timer);
+                delete this.outBusy[key];
+                if (!ok) {
+                    this.retryOpen(`${inst} hat nicht bestätigt`);
+                    return;
+                }
+                this.outDelay = this.tg.retryMin;
+                const rest = (rec.telegramOpen || []).filter(c => c !== chatId);
+                if (rest.length) {
+                    rec.telegramOpen = rest;
+                } else {
+                    delete rec.telegramOpen;
+                }
+                this.touch();
+                this.publishChanges();
+            };
+            const timer = setTimeout(() => done(false), this.tg.answer);
+            // Antwort der Telegram-Instanz: Anzahl der Empfänger, an die sie die Nachricht übernommen hat
+            this.sendTo(inst, 'send', { text: this.telegramText(rec), ...(chatId ? { chatId } : {}) }, res => done(Number(res) > 0));
         }
     }
 
+    retryOpen(reason) {
+        if (this.outTimer || this.stopping) {
+            return;
+        }
+        if (reason) {
+            this.log[this.outDelay === this.tg.retryMin ? 'warn' : 'debug'](`Telegram: ${reason}, neuer Versuch in ${this.outDelay / 1000} s`);
+        }
+        this.outTimer = setTimeout(() => {
+            this.outTimer = null;
+            this.sendOpen();
+        }, this.outDelay);
+        this.outDelay = Math.min(this.tg.retryMax, this.outDelay * 2);
+    }
+
     // ---- Telegram nur bei Verbindung ----
+
+    // Wartezeit in ms, bis für diesen Datenpunkt gesendet werden darf. Die Zustände der Verbindung selbst
+    // (z. B. opcua-struct.0.info.invalid) warten nie, sonst käme die Meldung über den Ausfall erst nach dem Ausfall.
+    linkWait(oid) {
+        const inst = instanceOf(oid);
+        const link = oid.startsWith(`${inst}.info.`) ? undefined : this.links[inst];
+        return telegramWait(link, link && this.conns[link.oid], Date.now());
+    }
 
     async loadLinks() {
         this.links = telegramLinks(this.config.telegramLinks);
@@ -629,6 +765,7 @@ class Stoermeldung extends utils.Adapter {
         }
         this.conns[oid] = { up, since: Date.now() };
         this.sendPending();
+        this.publishChanges();
     }
 
     // Zurückgehaltene Nachrichten: senden, wenn die Meldung nach der Wartezeit noch ansteht
@@ -639,13 +776,13 @@ class Stoermeldung extends utils.Adapter {
             if (rec.gone || !rec.telegramPending) {
                 continue;
             }
-            const link = this.links[instanceOf(rec.oid)];
-            const wait = telegramWait(link, link && this.conns[link.oid], Date.now());
+            const wait = this.linkWait(rec.oid);
             if (wait > 0) {
                 next = Math.min(next, wait);
                 continue;
             }
             delete rec.telegramPending;
+            this.touch();
             const cfg = this.watched[rec.oid];
             if (cfg) {
                 this.notifyTelegram(rec, cfg, this.getClass(cfg.class));
@@ -654,7 +791,7 @@ class Stoermeldung extends utils.Adapter {
         if (next !== Infinity) {
             this.pendingTimer = setTimeout(() => {
                 this.sendPending();
-                this.publish();
+                this.publishChanges();
             }, next);
         }
     }
@@ -869,7 +1006,22 @@ class Stoermeldung extends utils.Adapter {
 
     // ---- Ausgabe ------------------------------------------------------------
 
+    // Meldungen haben sich geändert: ausgeben und speichern
+    touch() {
+        this.dirty = true;
+        this.unsaved = true;
+    }
+
+    // Nur ausgeben, wenn sich an den Meldungen etwas geändert hat. Ein Toggle-Bit wechselt jede Sekunde,
+    // ohne dass es etwas zu zeigen oder zu speichern gibt.
+    publishChanges() {
+        if (this.dirty) {
+            this.publish();
+        }
+    }
+
     publish() {
+        this.dirty = false;
         const active = this.records.filter(r => !this.isDone(r));
         const classes = this.config.classes || [];
         this.setState('alarms.active', { val: JSON.stringify(currentList(active, classes)), ack: true });
@@ -905,8 +1057,13 @@ class Stoermeldung extends utils.Adapter {
             }</button>`,
             ack: true,
         });
-        clearTimeout(this.saveTimer);
-        this.saveTimer = setTimeout(() => this.saveRecords(), 1000);
+        // Ein laufender Zeitgeber wird nicht neu gestartet, sonst käme das Speichern bei vielen Meldungen nie dran
+        if (this.unsaved && !this.saveTimer) {
+            this.saveTimer = setTimeout(() => {
+                this.saveTimer = null;
+                this.saveRecords();
+            }, 1000);
+        }
     }
 
     async onMessage(obj) {
@@ -947,7 +1104,10 @@ class Stoermeldung extends utils.Adapter {
     }
 
     async onUnload(callback) {
+        this.stopping = true;
         try {
+            clearTimeout(this.outTimer);
+            clearInterval(this.dayTimer);
             Object.values(this.timers).forEach(t => clearTimeout(t));
             // offenes Quittierbit nicht stehen lassen
             for (const oid of Object.keys(this.resetTimers)) {

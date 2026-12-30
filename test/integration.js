@@ -57,9 +57,14 @@ tests.integration(path.join(__dirname, '..'), {
                 h.on('stateChange', (id, m) => {
                     if (m && m.command === 'send' && m.message && m.message.text) {
                         sent.push(m.message.text);
+                        // wie der Telegram-Adapter: Anzahl der Empfänger zurückmelden
+                        if (m.callback) {
+                            h.states.pushMessage(m.from, { command: 'send', message: 1, from: 'system.adapter.telegram.0', callback: { ...m.callback, ack: true } });
+                        }
                     }
                 });
                 await h.states.subscribeMessage('system.adapter.telegram.0');
+                await h.states.setStateAsync('system.adapter.telegram.0.alive', { val: true, ack: true });
                 // Stand vor 0.5.0: eigene Klassenliste ohne Feuer, dazu Historie einer nicht mehr überwachten Meldung
                 await h.changeAdapterConfig('stoermeldung', {
                     native: {
@@ -139,6 +144,21 @@ tests.integration(path.join(__dirname, '..'), {
                 await h.states.setStateAsync(FUNK, { val: false, ack: true });
                 await mkState(BIT, { enabled: false });
                 await until(async () => (await list('active')).length === 0, 'alles gegangen');
+            });
+
+            it('leerer Wert: kein Alarm, und die Meldung per Telegram ist bestätigt', async function () {
+                this.timeout(20000);
+                const before = sent.length;
+                await h.states.setStateAsync(SPS, { val: true, ack: true });
+                await h.states.setStateAsync(EN, { val: true, ack: true });
+                await sleep(500);
+                await h.states.setStateAsync(SPS, { val: null, ack: true, q: 0x84 });
+                await sleep(4000);
+                assert.deepStrictEqual(await list('active'), []);
+                assert.strictEqual(sent.length, before);
+                assert.ok((await list('recent')).length > 0);
+                const file = JSON.parse((await h.objects.readFile(`${NS}.data`, 'history.json')).file.toString());
+                assert.ok(file.records.every(r => !r.telegramOpen), 'alle Nachrichten bestätigt');
             });
 
             it('zeigt nur Aktives, quittiert über das Bit und schreibt den Verlauf', async function () {
