@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Zu jeder Version gehört ein Eintrag hier (und in `io-package.json` unter `news`).
 
+## 0.5.1 – 2026-12-30
+- Behoben: Beim Update von 0.4.0 fehlte die Klasse „Feuer". ioBroker ergänzt neue Einstellungen beim Update mit ihrem Standardwert, dadurch galt die einmalige Ergänzung
+  schon als erledigt. Sie wird jetzt beim nächsten Start nachgeholt.
+
 ## 0.5.0 – 2026-12-30
 - Neu: Klasse „Feuer" (ID `feuer`). In bestehenden Installationen wird sie beim ersten Start einmalig ergänzt, vorhandene Klassen bleiben unverändert.
 - Neu: Haken „Blinkt" je Klasse (Standard: nur Feuer). In `alarms.active` steht dazu je Meldung `blink`.

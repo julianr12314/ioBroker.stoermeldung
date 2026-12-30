@@ -42,19 +42,20 @@ tests.integration(path.join(__dirname, '..'), {
                     native: {
                         classes: [{ id: 'stoerung', name: 'Störung', color: '#e53935', needsAck: true, telegram: false }],
                         ackTargets: [{ oid: QUIT, resetMs: 300 }],
-                        classesVersion: 0,
+                        classesVersion: 2, // so kam es beim Update von 0.4.0 auf 0.5.0 an (Standardwert ergänzt, Feuer fehlte)
                     },
                 });
-                await h.states.setStateAsync(`${NS}.alarms.history`, {
-                    val: JSON.stringify([{ id: 'x', oid: 'weg.0.alt', text: 'Altlast', cls: 'stoerung', come: 1000, gone: 0, ack: 0 }]),
-                    ack: true,
-                });
+                // Die Historie-Datei hat Vorrang vor dem Datenpunkt, deshalb hier die Datei
+                await h.objects.writeFileAsync(`${NS}.data`, 'history.json', JSON.stringify({
+                    version: 1,
+                    records: [{ id: 'x', oid: 'weg.0.alt', text: 'Altlast', cls: 'stoerung', come: 1000, gone: 0, ack: 0 }],
+                }));
                 await h.startAdapterAndWait();
             });
 
             it('ergänzt die Klasse Feuer im Instanzobjekt', async function () {
                 this.timeout(20000);
-                await until(async () => (await instance()).native.classesVersion === 2, 'Klasse Feuer');
+                await until(async () => (await instance()).native.classesVersion === 3, 'Klasse Feuer');
                 const n = (await instance()).native;
                 assert.strictEqual(n.classes.filter(c => c.id === 'feuer').length, 1);
                 assert.strictEqual(n.classes[0].name, 'Störung');

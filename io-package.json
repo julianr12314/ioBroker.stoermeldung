@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "stoermeldung",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "news": {
+      "0.5.1": {
+        "en": "class \"Fire\" is now also added when updating from 0.4.0",
+        "de": "Klasse „Feuer“ wird jetzt auch beim Update von 0.4.0 ergänzt"
+      },
       "0.5.0": {
         "en": "class \"Fire\", blinking per class, acknowledge bit for the PLC, active list without gone alarms",
         "de": "Klasse „Feuer“, Blinken je Klasse, Quittierbit für die S7, aktive Liste ohne gegangene Meldungen"
@@ -153,7 +157,7 @@
       }
     ],
     "telegramInstance": "telegram.0",
-    "classesVersion": 2,
+    "classesVersion": 0,
     "ackTargets": []
   },
   "objects": [],
