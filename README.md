@@ -26,6 +26,11 @@ Im Zahnrad bzw. der Tabelle bis zu zwei Datenpunkte wählen (mit Einheit und Nac
 ### Telegram
 Nachricht nur beim **Kommen**, rund um die Uhr. Pro Klasse Haken „Telegram" und optional **Empfänger** (Personen und Gruppen aus den bekannten Chats deiner Telegram-Instanz, mehrere möglich; leer = alle). Eine Gruppe erscheint dort, sobald der Bot in der Gruppe eine Nachricht erhalten hat (Bot einladen, in der Gruppe mit `/` etwas schreiben). Je Datenpunkt „Wie Klasse" (Standard), „Immer" oder „Nie".
 
+Der Adapter wartet auf die Bestätigung der Telegram-Instanz. Läuft sie nicht oder antwortet sie nicht, wiederholt er die Nachricht bis zu 24 Stunden lang, auch nach einem Neustart.
+
+### Leere Werte
+Hat ein Datenpunkt gerade keinen Wert (null), gilt der letzte gültige Wert weiter. Ein leerer Wert löst nie eine Meldung aus und beendet auch keine.
+
 ### Historie filtern
 Im Popup über der Historie: Klasse, Raum und Zeitraum (Alle, Heute, 7 Tage, 30 Tage). Auch als Datenpunkte `alarms.filterClass`, `alarms.filterRoom`, `alarms.filterPeriod`.
 

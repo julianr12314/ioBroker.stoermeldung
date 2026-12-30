@@ -1,6 +1,6 @@
 {
   "name": "iobroker.stoermeldung",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Störmeldungsliste im Stil einer Siemens-KTP-Meldeanzeige (Kommend/Gegangen/Quittiert, Klassen, Historie)",
   "author": "Julian",
   "license": "MIT",
@@ -30,7 +30,7 @@
   ],
   "scripts": {
     "test": "npm run test:unit && npm run test:package && npm run test:integration",
-    "test:unit": "node --test test/unit.js",
+    "test:unit": "node --test test/unit.js test/adapter.js",
     "test:package": "mocha test/package.js --exit",
     "test:integration": "mocha test/integration.js --exit"
   },
