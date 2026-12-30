@@ -2,7 +2,7 @@
 
 ## Installieren / aktualisieren
 1. ioBroker Admin → Adapter → „Aus eigener URL installieren" → `https://github.com/julianr12314/ioBroker.stoermeldung` (Repo öffentlich).
-2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.5.0 läuft.
+2. Instanz `stoermeldung.0` neu starten, Admin-Seite mit Strg+F5 neu laden. Prüfe im Log, dass 0.5.1 läuft.
 3. Deine bisherigen Einstellungen, Zahnrad-Konfigurationen und die Historie bleiben erhalten. Neue Felder haben Standardwerte.
    Die Klasse „Feuer" kommt beim ersten Start dazu.
 4. Instanz-Einstellungen → Reiter „Quittieren": Quittierbit der S7 als Datenpunkt eintragen. Setzt die S7 es selbst zurück, bleibt „Nach ms auf false" auf 0.
